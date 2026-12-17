@@ -1,0 +1,260 @@
+---
+title: Quickstart
+description: Build leader0, run a 3-node cluster on one machine, write and read events, then kill a node and watch nothing get lost. About ten minutes.
+---
+
+import { Steps, TabItem, Tabs } from '@astrojs/starlight/components';
+
+You'll run a real 3-node cluster on one Linux machine, write some events, kill a node in the
+middle, and watch the cluster heal. Then you'll do the same from Rust or Go, including the
+part leader0 exists for: two collectors sending the same trade, and the reader seeing it once.
+
+**You need:** Linux, `git`, [rustup](https://rustup.rs) and `jq`. On macOS, use a Linux VM or
+container: the node is Linux-only, while the SDKs build anywhere.
+
+<Steps>
+
+1. **Build the node.**
+
+   ```sh
+   git clone https://github.com/aperiodic-io/leader0
+   cd leader0
+   cargo build --release -p leader0-cluster --bin leader0-node
+   ```
+
+   rustup picks up the pinned toolchain by itself. The first build takes a few minutes. You get
+   one binary, `target/release/leader0-node`: the node and its admin CLI.
+
+2. **Write the configs for three nodes.**
+
+   ```sh
+   ./target/release/leader0-node init --nodes 3 --dir ./cluster --segment-mb 64
+   ```
+
+   ```text
+   wrote 3 node configs and cluster.json to ./cluster
+   ```
+
+   Each `node-N.json` is one node's config: its port (7000, 7001, 7002; `--base-port` moves
+   them), its data directory, its failure domain and its peers. `cluster.json` is what a client
+   needs: the node addresses and a token. (`--segment-mb 64` keeps the disk use small on one
+   machine; the default is 1 GiB segments.)
+
+3. **Turn on deduplication.** It's off until you give it a window. Five minutes is what we use
+   on raw market-data streams:
+
+   ```sh
+   for i in 0 1 2; do
+     jq '.dedup_window_ms = 300000' cluster/node-$i.json > tmp.json && cat tmp.json > cluster/node-$i.json
+   done
+   rm tmp.json
+   ```
+
+   (`cat` into the file rather than `mv`, so it keeps the owner-only mode `init` gave it: the
+   config holds the cluster's token.)
+
+4. **Start the nodes**, one terminal each (or add `&` to each line):
+
+   ```sh
+   ./target/release/leader0-node serve --config cluster/node-0.json
+   ./target/release/leader0-node serve --config cluster/node-1.json
+   ./target/release/leader0-node serve --config cluster/node-2.json
+   ```
+
+5. **Write five events and read them back.**
+
+   ```sh
+   ./target/release/leader0-node demo --cluster cluster/cluster.json --count 5
+   ```
+
+   ```text
+   seq 0 -> node 0 copies 2 nodes 0b11
+   seq 1 -> node 0 copies 2 nodes 0b11
+   seq 2 -> node 0 copies 2 nodes 0b101
+   seq 3 -> node 0 copies 2 nodes 0b101
+   seq 4 -> node 0 copies 2 nodes 0b101
+   ```
+
+   Every line is an acknowledgement: the batch went to node 0, and it was acknowledged once
+   **2 copies** were on disk. `nodes 0b101` is a bitmask of which nodes they were (0 and 2). The
+   third copy lands right after, in the background.
+
+   ```sh
+   ./target/release/leader0-node read --cluster cluster/cluster.json --limit 10
+   ```
+
+   You get the events as JSON, in event-time order. The demo writes them with descending event
+   times, so `event 4` comes first.
+
+6. **Kill a node, keep writing.** Stop node 0 with Ctrl-C, or `kill -9` it if you want it rough.
+   Then write through node 1:
+
+   ```sh
+   ./target/release/leader0-node demo --cluster cluster/cluster.json --count 3 --node 1
+   ```
+
+   ```text
+   seq 0 -> node 1 copies 2 nodes 0b110
+   seq 1 -> node 1 copies 2 nodes 0b110
+   seq 2 -> node 1 copies 2 nodes 0b110
+   ```
+
+   No election: nodes 1 and 2 hold the copies. Now start node 0 again and watch its log for a
+   line like this (the count depends on what it missed):
+
+   ```text
+   INFO leader0_cluster::node: repair pulled missing batches fetched=3
+   ```
+
+   It caught up from its peers by itself. Read from it and you'll see all 8 events:
+
+   ```sh
+   ./target/release/leader0-node read --cluster cluster/cluster.json --node 0 --limit 100
+   ```
+
+</Steps>
+
+## Now from code
+
+Here two collectors write the same AAPL trade feed, the way you'd run an A and a B feed handler.
+They overlap on `trade-1002`. The reader gets it once. Replace `YOUR-TOKEN` with the `token` from
+`cluster/cluster.json`.
+
+<Tabs syncKey="lang">
+<TabItem label="Rust">
+
+```toml
+# Cargo.toml
+[dependencies]
+leader0-client = { git = "https://github.com/aperiodic-io/leader0" }
+tokio = { version = "1", features = ["full"] }
+```
+
+```rust
+use leader0_client::{Client, Start};
+
+#[tokio::main]
+async fn main() -> leader0_client::Result<()> {
+    let nodes = ["tcp://127.0.0.1:7000", "tcp://127.0.0.1:7001", "tcp://127.0.0.1:7002"];
+    let client = Client::connect(&nodes, "YOUR-TOKEN")?;
+
+    // Collector A: (event time in µs, dedup id, payload)
+    let mut a = client.producer("nasdaq.aapl.trades", "collector-a");
+    a.send(now_us(), b"trade-1001", br#"{"px":227.15,"qty":100}"#);
+    a.send(now_us(), b"trade-1002", br#"{"px":227.16,"qty":300}"#);
+    a.sync().await?; // returns once every event sent so far is durable
+
+    // Collector B saw trade-1002 too.
+    let mut b = client.producer("nasdaq.aapl.trades", "collector-b");
+    b.send(now_us(), b"trade-1002", br#"{"px":227.16,"qty":300}"#);
+    b.send(now_us(), b"trade-1003", br#"{"px":227.14,"qty":200}"#);
+    b.sync().await?;
+
+    // A consumer group resumes from its last commit, or the beginning the first time.
+    let start = Start::Committed { or: Box::new(Start::Beginning) };
+    let mut reader = client.consumer("nasdaq.aapl.trades", "archiver", start).await?;
+    for event in reader.poll(1 << 20).await? {
+        println!("{}", String::from_utf8_lossy(&event.payload));
+    }
+    reader.commit().await?; // next run picks up from here, on any node
+    Ok(())
+}
+
+fn now_us() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_micros() as u64
+}
+```
+
+</TabItem>
+<TabItem label="Go">
+
+```sh
+go get github.com/aperiodic-io/leader0/clients/go   # Go 1.25 or later
+```
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	leader0 "github.com/aperiodic-io/leader0/clients/go"
+)
+
+func main() {
+	ctx := context.Background()
+	cl, err := leader0.Connect([]string{"tcp://127.0.0.1:7000", "tcp://127.0.0.1:7001", "tcp://127.0.0.1:7002"}, "YOUR-TOKEN")
+	if err != nil {
+		panic(err)
+	}
+	defer cl.Close()
+
+	now := func() uint64 { return uint64(time.Now().UnixMicro()) }
+
+	// Collector A: (event time in µs, dedup id, payload)
+	a := cl.Producer("nasdaq.aapl.trades", "collector-a")
+	a.Send(now(), []byte("trade-1001"), []byte(`{"px":227.15,"qty":100}`))
+	a.Send(now(), []byte("trade-1002"), []byte(`{"px":227.16,"qty":300}`))
+	if err := a.Sync(ctx); err != nil { // returns once every event sent so far is durable
+		panic(err)
+	}
+
+	// Collector B saw trade-1002 too.
+	b := cl.Producer("nasdaq.aapl.trades", "collector-b")
+	b.Send(now(), []byte("trade-1002"), []byte(`{"px":227.16,"qty":300}`))
+	b.Send(now(), []byte("trade-1003"), []byte(`{"px":227.14,"qty":200}`))
+	if err := b.Sync(ctx); err != nil {
+		panic(err)
+	}
+
+	// A consumer group resumes from its last commit, or the beginning the first time.
+	c, err := cl.Consumer(ctx, "nasdaq.aapl.trades", "archiver", leader0.Committed(leader0.Beginning()))
+	if err != nil {
+		panic(err)
+	}
+	events, err := c.Poll(ctx, 1<<20)
+	if err != nil {
+		panic(err)
+	}
+	for _, e := range events {
+		fmt.Println(string(e.Payload))
+	}
+	if err := c.Commit(ctx); err != nil { // next run picks up from here, on any node
+		panic(err)
+	}
+}
+```
+
+</TabItem>
+</Tabs>
+
+```text
+{"px":227.15,"qty":100}
+{"px":227.16,"qty":300}
+{"px":227.14,"qty":200}
+```
+
+Three trades, not four. Run it a second time and you'll see only the new events, because
+`archiver` committed its position. Kill any node first and it still works: the client moves to
+another node and the cursor is valid there too.
+
+:::caution[Skipped step 3?]
+Without `dedup_window_ms` you'll see `trade-1002` twice. Exact retries of one batch are always
+stored once. Catching the same event from two _different_ writers needs the window.
+:::
+
+## What you just used
+
+- **Streams and writers.** `nasdaq.aapl.trades` is a stream. `collector-a` and `collector-b` are
+  two writers on it, each with its own ordered log. See [Streams, writers and events](/concepts/streams).
+- **Acks.** `sync` returned once two nodes in different failure domains held each batch. See
+  [What an ack means](/concepts/durability).
+- **Deduplication** by the dedup id you gave each event. See [Deduplication](/concepts/dedup).
+- **Consumer groups and cursors** that work on any node. See [Reading](/concepts/reading).
+- **Repair**, which brought the restarted node back up to date. See
+  [How a cluster works without a leader](/concepts/leaderless).
+
+Next: wire up real feed handlers with [A/B feed handlers](/guides/redundant-collectors), or read
+[Run a cluster](/operate/cluster) before you put it on real hardware.
