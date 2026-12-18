@@ -30,8 +30,10 @@ version, so you can decide in a couple of minutes.
 - **You need single-digit microsecond latency inside one box.** leader0 is a replicated broker
   that waits for two disks before an ack. Its p99 is in milliseconds. For intra-host messaging, use
   shared memory or Aeron IPC, and put leader0 behind them for the durable record.
-- **You depend on the Kafka ecosystem.** leader0 does not speak the Kafka protocol. There's no
-  Kafka Connect, no Schema Registry, and no ksqlDB. Clients are Rust, Go, Python, C and C++.
+- **You depend on the Kafka ecosystem.** The nodes do not speak the Kafka protocol. A separate
+  `leader0-kafka` listener lets Kafka clients produce, fetch and run a consumer group, but it's
+  experimental, off by default and not a production path. There's no Kafka Connect, no Schema
+  Registry, and no ksqlDB. Clients are Rust, Go, Python, TypeScript, C and C++.
 - **You need transactions across streams.** There are none. Writes are idempotent per batch, and a
   compacted stream keeps the latest value per key, but nothing commits across streams atomically.
 - **macOS or Windows servers.** The node runs on Linux only (the SDKs build anywhere).
@@ -44,6 +46,7 @@ version, so you can decide in a couple of minutes.
   [Deduplication](/concepts/dedup).
 - **Install from the release.** Linux binaries for x86_64 and aarch64 are on the GitHub release,
   or run the container image `ghcr.io/aperiodic-io/leader0`. The SDKs are on crates.io, the Go
-  module proxy and PyPI; C and C++ come as source tarballs on the release.
+  module proxy and PyPI; C and C++ come as source tarballs on the release, and the TypeScript
+  client builds from the repository.
 - **Upgrade nodes before clients.** A newer client may send requests an older node doesn't know.
   See [Upgrades and rollbacks](/operate/upgrades).

@@ -91,7 +91,9 @@ After each repair pass, a node that's no longer one of a stream's nodes **hands 
 off**: it asks each of the stream's new nodes which batches they lack, sends them, and gives
 the stream up only once every one of them holds all of it. Nothing is dropped while a copy is
 missing. A node that gains streams also re-reads its peers' logs from the start, to pick up
-batches no leaving node had.
+batches no leaving node had. Before it records that it has settled, it follows every peer's log
+once more, after every peer goes by the new list, so that a batch a peer accepted under the
+old list isn't missed.
 
 | Metric                           | What it says                                                    |
 | -------------------------------- | --------------------------------------------------------------- |
@@ -195,7 +197,10 @@ the same version, and the cluster ends up on only one of them. Remove `replace_a
 - **No rebalancing by load or size.** Placement is a hash; streams move only when the list
   changes.
 - **Hand-off is one batch per request.** Moving a large stream takes as long as that takes.
-- **Every change looks at every stream** on every node, dormant ones included.
+- **Every change looks at every stream** on every node, dormant ones included, and each change
+  adds a full follow pass of the peers' logs, which lengthens a move at a million streams.
+- **Owned streams wait.** A node new to an owned stream promises nothing to its owner until it has
+  settled, so an owner's takeover can be refused while the stream moves.
 - **Readers during a move:** a stream's new node answers before it holds all of the stream,
   like a node that restarted empty. A consumer is caught up only once no node has more.
 - **A false positive costs margin.** A live node cut off from the leader longer than

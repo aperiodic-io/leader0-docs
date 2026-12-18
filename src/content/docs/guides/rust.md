@@ -181,7 +181,7 @@ are more (pass the last name as `after`).
 it's deleted below. A producer created after the delete writes a fresh stream of the same name;
 one created before has its next batch refused (`append_refused`). If a delete's answer gets
 lost, `client.deleted_below(stream)` tells you whether it took effect: above what it was before,
-it did. The Go client has neither call.
+it did. Go has `Streams`, `Delete` and `DeletedBelow`, but no paging.
 
 ## Owned streams
 
@@ -206,7 +206,17 @@ owner.told().await; // optional, best effort (0.5 s at most): readers on every n
 - `owner.current()` asks whether this owner still holds the stream, without fencing anyone.
   `client.delete_owned(stream, owner.epoch())` deletes it, unless a newer owner took over.
 
-The single-node `leader0-node-community` serves owned streams too, with the same fencing but no
+An owned stream is closed to plain writers. Once a node has promised the stream to an owner, it
+refuses any other producer's batch for that stream (a bare `append_refused`, with no reason on the
+wire), even after a claim that later failed, until the stream is deleted and created again. A
+stream that already holds a plain writer's data can't be claimed: pick a new name, or delete it
+first. Two cases still get through: repair copies batches a node missed, so an append that was
+acknowledged before the promise still reaches every node, and an exact retry of a batch a node
+already holds is answered as a duplicate, so a producer whose ack was lost isn't told "nothing
+stored". When a stream's nodes change, a node follows every peer once more before the change settles, and
+takes an owned stream's copies from a majority of the nodes of each list it went by.
+
+The single-node `leader0-node-single` serves owned streams too, with the same fencing but no
 failover.
 
 ## TLS

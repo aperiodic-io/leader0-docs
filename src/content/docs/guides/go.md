@@ -11,12 +11,13 @@ and shutting down.
 ## Install
 
 ```sh
-go get github.com/aperiodic-io/leader0/clients/go
+go get github.com/aperiodic-io/leader0/clients/go@v0.9.0
 ```
 
 You need Go 1.25 or later; the module's `go.mod` names the `go1.26.11` toolchain, which its CI
-builds with. Releases of the module are tags named `clients/go/vX.Y.Z`, so you can pin one with
-`go get github.com/aperiodic-io/leader0/clients/go@vX.Y.Z`.
+builds with. Releases of the module are tags named `clients/go/vX.Y.Z`, so the version after `@`
+is the one you pin. The Go client is `leader0-client`, as every SDK is: its module path is the
+one above and its package is `leader0`.
 
 ```go
 import leader0 "github.com/aperiodic-io/leader0/clients/go"
@@ -176,6 +177,17 @@ A `Follow` ends when any of its nodes goes, including a restart. It can miss wha
 while it was closed, and after reopening it can repeat an event (tell repeats apart by
 `Stream`, `Writer`, `Epoch`, `Seq`). If you can't miss anything, use `Tail` or a `Consumer`.
 
+## List and delete streams
+
+```go
+names, err := cl.Streams(ctx, "nasdaq.") // the streams with that prefix that hold something
+below, err := cl.Delete(ctx, "nasdaq.msft.trades")
+```
+
+`Delete` removes the stream from every node, for good, and returns the epoch it's deleted below. If
+its answer is lost it fails with `ErrOutcomeUnknown`, and `cl.DeletedBelow(ctx, stream)` tells you
+later whether it took effect: above what it was before, it did.
+
 ## Owned streams
 
 An owned stream has one writer at a time, with dense sequence numbers. `Own` fences the previous
@@ -198,7 +210,9 @@ default:
 }
 ```
 
-Readers use a normal `Consumer`; the events come from the writer `__owner`. `o.Told(ctx)` waits,
+Once a node has promised a stream to an owner it refuses every plain producer of that stream, with
+`ErrRefused`, until the stream is deleted (more in the [Rust guide](/guides/rust)). Readers use a
+normal `Consumer`; the events come from the writer `__owner`. `o.Told(ctx)` waits,
 best effort and 0.5 s at most, until readers on every node see the last append. An `Owner` is not
 safe for concurrent use. More in the [Rust guide](/guides/rust).
 
@@ -254,15 +268,15 @@ Before you close, `Sync` your producers so you know every batch's outcome.
 
 ## Go and Rust differ
 
-| What                          | Go                                     | Rust                                       |
-| ----------------------------- | -------------------------------------- | ------------------------------------------ |
-| List, page and delete streams | CLI lists only: `leader0-node streams` | `streams`, `streams_page`, `delete`        |
-| A stream's end as a cursor    | No call; `leader0.End()` as a start    | `client.end(stream)`                       |
-| Pushed feeds                  | `Tail`, `Follow`                       | Only behind the crate's `wire` feature     |
-| Learn of acks without waiting | `Reap`, `Oldest`, `Reaped`             | No: `flush` and `sync`                     |
-| Large events sent as chunks   | No                                     | `set_chunked`, up to 256 MiB               |
-| A slow node during an append  | Waits for `RPCTimeout`, then moves on  | Also sends the same bytes to the next node |
-| TLS without your own CA       | The system's CAs                       | Not possible: `trust_ca` first             |
+| What                          | Go                                             | Rust                                                 |
+| ----------------------------- | ---------------------------------------------- | ---------------------------------------------------- |
+| List, page and delete streams | `Streams`, `Delete`, `DeletedBelow`; no paging | `streams`, `streams_page`, `delete`, `deleted_below` |
+| A stream's end as a cursor    | No call; `leader0.End()` as a start            | `client.end(stream)`                                 |
+| Pushed feeds                  | `Tail`, `Follow`                               | Only behind the crate's `wire` feature               |
+| Learn of acks without waiting | `Reap`, `Oldest`, `Reaped`                     | No: `flush` and `sync`                               |
+| Large events sent as chunks   | No                                             | `set_chunked`, up to 256 MiB                         |
+| A slow node during an append  | Waits for `RPCTimeout`, then moves on          | Also sends the same bytes to the next node           |
+| TLS without your own CA       | The system's CAs                               | Not possible: `trust_ca` first                       |
 
 ## Limits
 

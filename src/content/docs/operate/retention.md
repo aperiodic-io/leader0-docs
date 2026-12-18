@@ -1,6 +1,6 @@
 ---
 title: Retention and stream classes
-description: Cap each node's log, give streams and classes their own retention, delete and list streams, let idle streams leave RAM, and tier to an object store.
+description: Cap each node's log, give streams and classes their own retention, delete and list streams, let idle streams leave RAM, tier to an object store and export to a Parquet and Delta Lake table.
 sidebar:
   order: 2
 ---
@@ -8,7 +8,8 @@ sidebar:
 leader0 keeps data at two levels: a cap on each node's whole log, and optional retention per
 stream or per class of streams (a Kafka topic's `retention.bytes` / `retention.ms`). This page
 shows how to set both, how to delete and list streams, what happens to streams nobody is using,
-and how to keep history in an object store past what the nodes' disks hold.
+how to keep history in an object store past what the nodes' disks hold, and how to export
+streams as a Parquet and Delta Lake table.
 
 ## The node's cap
 
@@ -117,8 +118,9 @@ however many streams it covers.
 
 ## Deleting a stream
 
-Delete a stream with the Rust SDK's `Client::delete(stream)`. It needs a token that may write
-the stream. The Go client doesn't have delete yet, and there's no CLI command for it.
+Delete a stream with an SDK: the Rust SDK's `Client::delete(stream)`, Go's `Client.Delete`,
+`delete` in Python and TypeScript, `l0_delete` in C and `delete_stream` in C++. It needs a token
+that may write the stream. There's no CLI command for it.
 
 A delete removes every writer log of the stream, on every node, for good. Under the hood it's
 an epoch floor: every writer log of the stream with an epoch below the floor is gone, even on a
@@ -152,9 +154,9 @@ the store can't be reached, so nothing the store holds comes back.
 
 ## Listing streams
 
-`leader0-node streams --prefix nasdaq/` prints the names of the streams under a prefix that
-hold something, one per line, in order. The Rust SDK has `Client::streams(prefix)` and
-`streams_page` to page through them. Any node answers for the whole cluster: it asks every peer
+`leader0-node streams --cluster cluster.json --prefix nasdaq/` prints the names of the streams under a prefix that
+hold something, one per line, in order. The SDKs list them too (Rust `Client::streams(prefix)`,
+and `streams_page` to page through them). Any node answers for the whole cluster: it asks every peer
 and merges their answers. With more nodes silent than a stream's copies allow for, it's an
 error rather than a short list.
 
@@ -169,7 +171,7 @@ nasdaq/trades.aapl
 
 A stream is listed while it holds a batch: not once deleted, and not once retention took every
 batch. Listing loads no stream into RAM. It's names only (no sizes; `leader0-node stored` gives
-streams and bytes per node), not a snapshot, and not in the Go client. A scoped token lists only
+streams and bytes per node), and not a snapshot. A scoped token lists only
 under its own prefixes, and only if it may read.
 
 ## Dormant streams
@@ -247,7 +249,71 @@ The rules, which the node checks at startup:
 grows. Appends never wait for the store.
 
 Tiered streams, the archive and its takeover work on one node or a cluster. The single-node
-binary, `leader0-node-community`, refuses `takeover_ms`.
+binary, `leader0-node-single`, refuses `takeover_ms`.
+
+## Export to Parquet and Delta
+
+A node can write chosen streams to an object store as Parquet files in a Delta Lake table, which
+DuckDB (`delta_scan`), Spark, Trino and DataFusion read with no leader0 decoder. It's separate
+from the archive above: the archive is a copy leader0 restores from, and the export is a table
+for analysis. Name the table's location in `export`, and mark the classes to export:
+
+```json
+{
+  "export": { "url": "s3://md-lake/leader0" },
+  "streams": {
+    "nasdaq/*": { "retention_ms": 86400000, "export": true }
+  }
+}
+```
+
+The table is at `url`: `_delta_log/` and Parquet files under `topic=<stream>/dt=<YYYY-MM-DD>/`
+(and `hr=<HH>/` with `hour`). Each row is one event: `stream`, `writer`, `epoch`, `seq`,
+`event_time_us`, `accept_ms`, `key` (the dedup key) and `payload`, both as binary. The export
+reads only what's durable on the node, skips an id it already exported within the dedup window,
+removes a deleted stream's rows, and merges small files. With `remote_retention_ms` on the class,
+a file goes once its newest row is that old.
+
+| Key                            | Default    | What it does                                                                                           |
+| ------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------ |
+| `export.url`                   | none       | `s3://bucket/prefix`, or `file:///dir`: the table's root.                                              |
+| `export.options`               | `{}`       | The store's options. Credentials go in the environment (`AWS_*`).                                      |
+| `export.interval_ms`           | `5000`     | How often a pass runs.                                                                                 |
+| `export.timeout_ms`            | `10000`    | How long one call to the store may take, retries included.                                             |
+| `export.target_file_bytes`     | 128 MiB    | A file is written once it holds this many bytes of events...                                           |
+| `export.max_delay_ms`          | `300000`   | ... or once its oldest event has waited this long.                                                     |
+| `export.hour`                  | `false`    | Partition by hour too. Fixed for a table: a node refuses a table made the other way.                   |
+| `export.dedup_window_ms`       | the node's | The window within which a repeated id is skipped, by accept time. Neither set: nothing is skipped.     |
+| `export.compact_files`         | `10`       | Merge a partition's small files once it has this many (0: never).                                      |
+| `export.compact_grace_ms`      | `60000`    | A removed file leaves the store this long after, so a reader of the version before still finds it.     |
+| `export.checkpoint_interval`   | `10`       | A Delta checkpoint every this many commits (0: none).                                                  |
+| `export.key`, `export.columns` | none       | Partition by a value of each event, and promote values to typed columns. Fixed for a table. See below. |
+| `export.max_open_partitions`   | `1024`     | Key partitions one commit may open; further values go to `_other`.                                     |
+| `streams.*.export`             | `false`    | Export this class's streams. Needs `export`.                                                           |
+
+`key` partitions a topic's files by a value taken from each event: `{ "name": "symbol", "from":
+{ "json": "/s" } }` takes the JSON pointer `/s` of a JSON payload, `"from": "dedup_key"` takes the
+dedup key, and `"hash": 16` uses one of 16 buckets instead of the value. `columns` are typed
+(`string`, `long`, `double` or `map`) values after the envelope, taken the same way: `{ "name":
+"price", "from": { "json": "/p" }, "type": "double" }`. A name is `a-z`, digits and `_`, not
+starting with a digit, and not one of the envelope's or the partitions' (`topic`, `dt`, `hr`).
+
+On a cluster, `export` needs an `object_store`: each stream's archiver exports it, and another
+node takes over if that node dies, so each event is exported once. Unknown keys under `export`
+are refused (unlike the node's own).
+
+The node reads back its own table when it starts, and accepts a table that Delta Kernel or
+delta-rs wrote or compacted: checkpoint rows in any order, and a commit with `commitInfo` and no
+trailing newline. It refuses, by name, what it can't apply:
+
+- UUID checkpoints and multi-part checkpoints it would need to read the table;
+- `delta.appendOnly` (the node removes files for deletes, retention and merges), table features,
+  deletion vectors and other protocols than (1, 2);
+- Delta actions and fields it doesn't know, and a key given twice in one commit line.
+
+Paths of added files use Hadoop's URI encoding. Watch the table's
+[metrics](/operate/monitoring#export): `leader0_export_failures_total` and
+`leader0_export_lag_seconds`.
 
 ## Limits
 

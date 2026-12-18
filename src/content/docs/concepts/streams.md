@@ -20,19 +20,32 @@ A stream can have its own retention, or be [compacted](/concepts/compacted), thr
 
 ### Deleting and listing streams
 
-In Rust, `client.delete(stream)` deletes every writer log of a stream, on every node, for good. A
+`client.delete(stream)` (Go: `cl.Delete(ctx, stream)`) deletes every writer log of a stream, on every node, for good. A
 node that was down during the delete can't hand the stream back when it returns. The bytes leave
 each node's disk within `delete_within_ms` (7 days by default). A producer that was writing the
 stream before the delete is refused afterwards; a new producer starts the stream afresh.
 
-`client.streams(prefix)` lists the names of the streams under a prefix that hold something,
+`client.streams(prefix)` (Go: `cl.Streams(ctx, prefix)`) lists the names of the streams under a prefix that hold something,
 through any node. From a shell:
 
 ```sh
 ./target/release/leader0-node streams --cluster cluster/cluster.json --prefix nasdaq.
 ```
 
-Neither is in the Go SDK yet.
+## Owned streams
+
+A stream normally has many writers, each with its own log. An **owned stream** has one writer at
+a time instead, with dense sequence numbers across owners: a new owner takes over and fences the
+old one. You take it with `client.own(stream)`; see the [Rust SDK guide](/guides/rust) and the
+[Go SDK guide](/guides/go).
+
+Once a node has promised a stream to an owner, it takes no batch from a plain producer on that
+stream, from a client or as a peer's copy. The plain producer's append is refused (`Rejected`). That
+holds on the nodes the promise reached, and it holds until the stream is deleted: even a claim
+that later fails leaves the nodes it reached closed to plain writers. Repair isn't admission, so a
+batch acknowledged before the promise still reaches a node that missed it. A retry of a batch the
+node already holds still answers as a duplicate, so a producer whose ack was lost isn't told
+nothing was stored. To use a name for plain writers again, delete the stream and start afresh.
 
 ## Events
 

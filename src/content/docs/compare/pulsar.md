@@ -12,17 +12,17 @@ better choice.
 
 ## Side by side
 
-|                    | Apache Pulsar                                                                                     | leader0                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Processes          | Brokers, BookKeeper bookies, a metadata store (Oxia, ZooKeeper or another backend)                | One node binary; a Raft control plane inside it for membership only          |
-| Who serves a topic | One broker at a time; a request to another broker is redirected                                   | Any of the stream's three nodes                                              |
-| Storage            | BookKeeper ledgers, each with a single writer, replicated across bookies                          | Each node's own segment log; the ack waits for 2 of 3 fsyncs by default      |
-| Deduplication      | By producer and sequence ID; only one producer with a given name may publish to a topic at a time | By a dedup id you set per event, across any number of producers              |
-| Subscriptions      | Exclusive, shared, failover and key_shared                                                        | A group is a saved position; two consumers in one group both read everything |
-| Retention default  | Acknowledged messages are deleted unless retention is set                                         | Reading deletes nothing; a byte or age limit drops events                    |
-| Multi-tenancy      | Tenants and namespaces built in                                                                   | Tokens scoped to stream prefixes; tenants in the control plane               |
-| Geo-replication    | Built in                                                                                          | No replication between clusters                                              |
-| Object storage     | Tiered storage offloads older backlog to S3, GCS and others                                       | Tiered streams, off-site archive, Parquet + Delta Lake export                |
+|                    | Apache Pulsar                                                                                     | leader0                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Processes          | Brokers, BookKeeper bookies, a metadata store (Oxia, ZooKeeper or another backend)                | One node binary; an optional Raft control plane inside it (off by default), off the data path |
+| Who serves a topic | One broker at a time; a request to another broker is redirected                                   | Any of the stream's three nodes                                                               |
+| Storage            | BookKeeper ledgers, each with a single writer, replicated across bookies                          | Each node's own segment log; the ack waits for 2 of 3 fsyncs by default                       |
+| Deduplication      | By producer and sequence ID; only one producer with a given name may publish to a topic at a time | By a dedup id you set per event, across any number of producers                               |
+| Subscriptions      | Exclusive, shared, failover and key_shared                                                        | A group is a saved position; two consumers in one group both read everything                  |
+| Retention default  | Acknowledged messages are deleted unless retention is set                                         | Reading deletes nothing; a byte or age limit drops events                                     |
+| Multi-tenancy      | Tenants and namespaces built in                                                                   | Tokens scoped to stream prefixes; tenants in the control plane                                |
+| Geo-replication    | Built in                                                                                          | No replication between clusters                                                               |
+| Object storage     | Tiered storage offloads older backlog to S3, GCS and others                                       | Tiered streams, off-site archive, Parquet + Delta Lake export                                 |
 
 ## Deduplication with two feed handlers
 
@@ -87,8 +87,9 @@ consumers in one group both read every event. Split work by stream instead. See
 
 ### Does leader0 need ZooKeeper or BookKeeper?
 
-No. Each node is one binary with a JSON config. The node list is kept by a Raft control plane inside
-the nodes, off the data path. See [How a cluster works without a leader](/concepts/leaderless).
+No. Each node is one binary with a JSON config, and the node list is in that config. An optional Raft
+control plane inside the nodes (`control: true`, off by default) agrees on changes such as replacing
+a node, off the data path. See [How a cluster works without a leader](/concepts/leaderless).
 
 ## Sources
 

@@ -57,11 +57,11 @@ Five minutes (300,000 ms) is a sensible start for raw market data: long enough t
 collector reconnecting and replaying. A node then drops an event whose dedup id it saw on the same
 stream within the window. Events with an empty dedup id are never dropped.
 
-| Key                       | Default                                                     | What                                                                                                                                        |
-| ------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dedup_window_ms`         | unset (off)                                                 | How long a node remembers an id.                                                                                                            |
-| `dedup_max_entries`       | 8,000,000                                                   | Most ids kept per stream (about 28 bytes each on the node that accepts the stream). Past it, the window shortens instead of memory growing. |
-| `dedup_max_total_entries` | an eighth of the cgroup memory limit's worth, or 32,000,000 | Most ids across all streams.                                                                                                                |
+| Key                       | Default                                                               | What                                                                                                                                        |
+| ------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dedup_window_ms`         | unset (off)                                                           | How long a node remembers an id.                                                                                                            |
+| `dedup_max_entries`       | 8,000,000                                                             | Most ids kept per stream (about 28 bytes each on the node that accepts the stream). Past it, the window shortens instead of memory growing. |
+| `dedup_max_total_entries` | 32,000,000, fewer if an eighth of the cgroup memory limit holds fewer | Most ids across all streams.                                                                                                                |
 
 With a window set, both SDKs send a stream's appends to the same node, so producers of one stream
 normally meet the same dedup index. The node that accepts a batch decides what's a duplicate; the other nodes copy

@@ -13,12 +13,12 @@ node's config file, and how to run it under systemd or Kubernetes.
 
 There are two node binaries, built from the same source and reading the same config files.
 
-| Binary                   | Runs                                                                         | Build                                                                |
-| ------------------------ | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `leader0-node-community` | One node, one copy of every batch                                            | `cargo build --release -p leader0-node --bin leader0-node-community` |
-| `leader0-node`           | A cluster: replication, repair, placement, moving streams, the control plane | `cargo build --release -p leader0-cluster --bin leader0-node`        |
+| Binary                | Runs                                                                         | Build                                                             |
+| --------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `leader0-node-single` | One node, one copy of every batch                                            | `cargo build --release -p leader0-node --bin leader0-node-single` |
+| `leader0-node`        | A cluster: replication, repair, placement, moving streams, the control plane | `cargo build --release -p leader0-cluster --bin leader0-node`     |
 
-Both are open source (Apache-2.0). The Community binary refuses anything that needs a second
+Both are open source (Apache-2.0). The single-node binary refuses anything that needs a second
 node, by name, before it writes anything: `peers`, `target_copies` above 1, a stream with
 `copies` above 1, `control: true`, write caching (`flush_delay_ms` above 0, since with one
 copy a power cut would lose what was acknowledged), `object_store.takeover_ms` and
@@ -28,21 +28,33 @@ copy a power cut would lose what was acknowledged), `object_store.takeover_ms` a
 Error: --nodes 3: this binary runs one node; for a cluster run leader0-node (Core), see /editions/ in the docs
 ```
 
-The rest of this page is about `leader0-node`.
+The rest of this page is about `leader0-node`. It also runs one node, from a one-node config
+(`leader0-node init --nodes 1`).
+
+### Release binaries
+
+Each [release](https://github.com/aperiodic-io/leader0/releases) has both binaries for Linux,
+x86_64 and aarch64, in `leader0-<version>-<arch>-unknown-linux-gnu.tar.gz`
+(`leader0-0.9.0-x86_64-unknown-linux-gnu.tar.gz`), and `SHA256SUMS` for every tarball. Check
+them with `sha256sum -c SHA256SUMS`. They're linked against glibc.
 
 ### The container image
 
-`ghcr.io/aperiodic-io/leader0` is published from every commit to `main` (`:sha-<commit>`, and
-`:latest`) and from version tags. Its entrypoint is `leader0-node`, so the container's arguments
-are the command line (`serve --config ...`). It runs as user 65532 with its working directory at
-`/data`. Pin a `sha-` tag, never `latest`: a pod restarted after a push would run another build
-than its peers.
+`ghcr.io/aperiodic-io/leader0` is published from version tags (`:<version>`, `:<major.minor>`
+and `:latest`; linux/amd64 and linux/arm64). Its entrypoint is `leader0-node`, so the container's
+arguments are the command line (`serve --config ...`). It runs as user 65532 with its working
+directory at `/data`. Pin a version tag, never `latest`: a pod restarted after a release would
+run another build than its peers.
 
-:::note
-The image's `leader0-node` includes code under the PolyForm Shield license (both licenses are
-in `/usr/share/doc/leader0`). It runs a cluster the same way as a build from source. To run only
-Apache-2.0 code, build `leader0-node` from source as above.
-:::
+There's no image of the single-node binary. To run one node from the image, write a one-node
+config and start only that node:
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/node:/data/node" \
+  ghcr.io/aperiodic-io/leader0:0.9.0 init --nodes 1 --dir /data/node
+```
+
+(`ghcr.io/aperiodic-io/leader0-community` isn't published any more; its 0.9.0 tags remain.)
 
 ## Hardware
 
@@ -206,7 +218,7 @@ leader0-node serve --config /etc/leader0/node.json
 | `--threads <n>`          | Worker threads. Implies `--runtime multi-thread`.                                                                                                                                                                       |
 | `--runtime <r>`          | `current-thread` (default unless `--threads` is given) or `multi-thread` (all cores unless `--threads` says otherwise). `--threads` with `current-thread` is refused.                                                   |
 
-The Community binary's `serve` takes `--config` and `--threads` only.
+The single-node binary's `serve` takes `--config` and `--threads` only.
 
 ### Stopping: SIGTERM drains
 
@@ -308,7 +320,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: leader0
-          image: ghcr.io/aperiodic-io/leader0:sha-<commit>
+          image: ghcr.io/aperiodic-io/leader0:<version>
           args:
             [
               'serve',

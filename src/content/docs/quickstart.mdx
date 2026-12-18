@@ -25,6 +25,10 @@ container: the node is Linux-only, while the SDKs build anywhere.
    rustup picks up the pinned toolchain by itself. The first build takes a few minutes. You get
    one binary, `target/release/leader0-node`: the node and its admin CLI.
 
+   To skip the build, take `leader0-<version>-<arch>-unknown-linux-gnu.tar.gz` from the
+   [GitHub release](https://github.com/aperiodic-io/leader0/releases), which holds it. Run
+   that binary in place of `./target/release/leader0-node` below.
+
 2. **Write the configs for three nodes.**
 
    ```sh

@@ -97,7 +97,11 @@ or kernel crash on the nodes holding its copies, inside that window, can. Durabi
 on the copies being on machines that don't lose power together, which is why failure domains
 matter even more here.
 
-The one-node binary (`leader0-node-community`) refuses write caching: with a single copy, a power
+Under write caching a node also syncs before it vouches for what it holds. When a node that is
+handing a stream off asks a peer which batches it lacks, the peer fsyncs before it answers, so
+the hand-off never gives up its own copy on the word of data a power cut could still take back.
+
+The one-node binary (`leader0-node-single`) refuses write caching: with a single copy, a power
 cut would lose what it acknowledged.
 :::
 
@@ -124,6 +128,10 @@ its deadline: a full node slows writes down instead of losing them. Watch
 `leader0_write_gate_closed` and `leader0_write_gate_refused_total` in
 [Monitoring](/operate/monitoring). Setting either reserve to `0` turns that half of the gate
 off.
+
+A write that fails locally after the node had already sent the batch to its peers has another
+effect: the peers took the node for a holder of that batch. So the node fences itself: it takes
+no more writes until it restarts, in a new incarnation, which voids what the peers recorded.
 
 ## What it does not do
 

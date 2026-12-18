@@ -27,15 +27,26 @@ the same bytes again, to any node, stores nothing new. So a client that retries 
 an ack stores each batch once.
 
 **One producer per writer name.** A node takes no new batch for an epoch below the newest it
-holds durable for that writer. A restarted producer starts a new epoch, and the old one is
-fenced.
+holds durable for that writer, and a retry of such a batch is refused too. A restarted
+producer starts a new epoch, and the old one is fenced. Repair and hand-off copy what a peer
+already held, so they aren't fenced.
 
 **Unknown means maybe.** A batch whose append returned `Unknown` (a timeout, a node down) may
-still exist. The client retries the same bytes; repair spreads whatever copies exist.
+still exist. The client retries the same bytes; repair spreads whatever copies exist. If a node's
+own write fails after it already sent the batch to its peers, the node is fenced: it takes no
+more writes until it restarts, in a new incarnation, and repair then settles what it held.
 
 **Convergence.** Every node that holds a stream converges, through repair, to the union of all
 copies. Given the same content, every node returns the same read order: event time, then
-writer, epoch and sequence.
+writer, epoch and sequence. A repair pass also sends a peer again a batch whose reply was lost.
+It moves on past a log the peer refuses for good, and stops after a bounded number of batches
+or about 64 MiB, so one refused log can't hold up the rest.
+
+**Owned streams close to plain writers.** Once a node has promised an owned stream to an owner,
+it takes no batch from a plain (non-owner) writer on that stream, from a client or a peer,
+until the stream is deleted. Such a writer gets a bare `Rejected`. A retry of a batch the node
+already holds is still a duplicate, and repair and hand-off still copy batches acknowledged
+before the promise.
 
 **Dedup when you turn it on.** With `dedup_window_ms` set, an event whose dedup id the
 accepting node saw within the window is dropped. Write-path dedup is per node and best effort:
@@ -85,6 +96,10 @@ If you resume from a saved position, resend exactly the same bytes for that batc
 new epoch. Use one writer name per running producer, as in
 [Redundant collectors](/guides/redundant-collectors).
 
+Until a node learns of the conflict, the stream's nodes can also go on serving different bytes
+for that batch: repair compares where each log ends, not what it holds. The cluster doesn't
+detect or settle this beyond the above, so avoiding it is the writer's responsibility.
+
 `leader0_contested_batches` counts batches a node is holding back while such a conflict is
 settled.
 
@@ -111,15 +126,15 @@ settled.
 leader0's guarantees were modelled before they were built, and each is checked at several
 levels:
 
-| Method                       | What it checks                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Model checking**           | Each protocol (replication and dedup, repair, deletes, placement and moves, node replacement, the write gate, crash recovery of a segment and a segment roll, consumers' positions) as a model explored exhaustively over small clusters: every interleaving of messages, power losses and disk losses. Each rule is also turned off to show the model then fails. |
-| **Property and model tests** | The real code against reference models: the store, the WAL, the dedup window, retention, deletes, placement, live feeds. Random operations, crashes and restarts.                                                                                                                                                                                                  |
-| **Kani proofs**              | Bounded proofs over every byte pattern for the on-disk decoders (records, manifest slots, index files) and the off-site archive's chunks, pack indexes and manifests.                                                                                                                                                                                              |
-| **Deterministic simulation** | Three real nodes and a client in one process on a simulated network, every choice from one seed: partitions, black holes, slow links, then heal, then check the client's history. A failure replays exactly.                                                                                                                                                       |
-| **Jepsen**                   | Five or more real nodes in Docker under partitions, `SIGKILL` with a filesystem that loses un-fsynced writes, `SIGSTOP`, clock skew and jumps, a full disk, membership changes and whole-cluster restarts, alone and combined. Checks that nothing acknowledged is lost, nothing refused is read, nothing is stored twice, logs are dense and in order.            |
-| **Real-process scenarios**   | Feature files driving real `leader0-node` processes: kills, restarts, upgrades and rollbacks, TLS, tokens, memory limits.                                                                                                                                                                                                                                          |
-| **Fuzzing**                  | The decoders of frames, batches, control messages and archive files.                                                                                                                                                                                                                                                                                               |
+| Method                       | What it checks                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Model checking**           | Each protocol (replication and dedup, repair, deletes, placement and moves, node replacement, the write gate, crash recovery of a segment and a segment roll, consumers' positions) as a model explored exhaustively over small clusters: every interleaving of messages, power losses and disk losses. Each rule is also turned off to show the model then fails.              |
+| **Property and model tests** | The real code against reference models: the store, the WAL, the dedup window, retention, deletes, placement, live feeds. Random operations, crashes and restarts.                                                                                                                                                                                                               |
+| **Kani proofs**              | Bounded proofs over every byte pattern for the on-disk decoders (records, manifest slots, index files) and the off-site archive's chunks, pack indexes and manifests.                                                                                                                                                                                                           |
+| **Deterministic simulation** | Three real nodes and a client in one process on a simulated network, every choice from one seed: partitions, black holes, slow links, then heal, then check the client's history. A failure replays exactly.                                                                                                                                                                    |
+| **Jepsen**                   | Five or more real nodes in Docker under partitions, `SIGKILL` with a filesystem that loses un-fsynced writes, `SIGSTOP`, clock skew and jumps, a full disk, a wiped data directory, membership changes and whole-cluster restarts, alone and combined. Checks that nothing acknowledged is lost, nothing refused is read, nothing is stored twice, logs are dense and in order. |
+| **Real-process scenarios**   | Feature files driving real `leader0-node` processes: kills, restarts, upgrades and rollbacks, TLS, tokens, memory limits.                                                                                                                                                                                                                                                       |
+| **Fuzzing**                  | The decoders of frames, batches, control messages and archive files.                                                                                                                                                                                                                                                                                                            |
 
 What's public: the [public repository](https://github.com/aperiodic-io/leader0) holds the
 protocol models (`crates/models`), the property and model tests, the Kani proofs, the fuzz

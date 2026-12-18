@@ -72,11 +72,14 @@ against leader0's 4.3 ms. It's one machine, not dedicated hosts.
 | Offset                              | A cursor, valid on every node                                                                |
 | Kafka Connect sink to a lake        | Your own archiver, or the built-in Parquet + Delta Lake export                               |
 | Schema Registry                     | None. Payloads are bytes; keep your schema in your code                                      |
-| Kafka clients in any language       | Rust, Go, Python, C and C++ SDKs                                                             |
+| Kafka clients in any language       | Rust, Go, Python, C, C++ and TypeScript SDKs                                                 |
 
-leader0 doesn't speak the Kafka protocol in production. An experimental Kafka listener in the
-repository lets Kafka clients produce and fetch for evaluation; it's off by default and
-[lists what it refuses](https://github.com/aperiodic-io/leader0/blob/main/docs/KAFKA-COMPATIBILITY.md).
+leader0's nodes don't speak the Kafka protocol. The repository has an experimental listener, a
+separate binary (`leader0-kafka`), that lets Kafka clients create topics, produce, fetch and run a
+consumer group against leader0 streams. It's off by default, runs only if you start it, and isn't a
+production path: it's one externally fenced listener per prefix over streams that must not be
+trimmed, with no transactions, compaction or topic settings. It
+[lists what it serves and refuses](https://github.com/aperiodic-io/leader0/blob/main/docs/KAFKA-COMPATIBILITY.md).
 
 You don't have to move everything. Kafka can stay the company's event bus while feed handlers
 write to leader0, and a small consumer forwards what a Kafka-based system downstream needs.

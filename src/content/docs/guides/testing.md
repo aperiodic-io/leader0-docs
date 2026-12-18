@@ -2,7 +2,7 @@
 title: Testing against a real cluster
 description: Run your integration tests against real leader0 nodes, kill one mid-test, and check nothing is lost. Shell, Go and Rust setups.
 sidebar:
-  order: 5
+  order: 8
 ---
 
 There's no mock of leader0 to test against, and you don't need one: a 3-node cluster starts in
@@ -20,7 +20,9 @@ probably want your tests to see what production sees.
 
 ## Get the binary
 
-There are no published binaries yet, so build it once in CI and cache it:
+Each release has a Linux tarball with `leader0-node`, `leader0-<version>-x86_64-unknown-linux-gnu.tar.gz`
+(and `aarch64`), on the [GitHub release](https://github.com/aperiodic-io/leader0/releases) with
+its `SHA256SUMS`. Or build it once in CI and cache it:
 
 ```sh
 git clone https://github.com/aperiodic-io/leader0
@@ -300,10 +302,10 @@ Requirements:
   on its own port.
 - If your tests run inside a container on a docker network, set
   `LEADER0_TESTKIT_NETWORK=<network>`. The nodes join it and are reached by name.
-- The nodes run the image named in `testkit::IMAGE`, `ghcr.io/aperiodic-io/leader0:sha-<commit>`,
-  the node build this client version was tested with. The tag changes with the client's commit,
-  so updating the client can pull a new image. Set `LEADER0_TESTKIT_IMAGE` to use another image,
-  such as one you built; it needs `sh` and `leader0-node` on its `PATH`.
+- The nodes run the image named in `testkit::IMAGE`, `ghcr.io/aperiodic-io/leader0:0.9.0`: the
+  release's Core image, the node build this client version was tested with. The tag is the
+  client's version, so updating the client can pull a new image. Set `LEADER0_TESTKIT_IMAGE` to
+  use another image, such as one you built; it needs `sh` and `leader0-node` on its `PATH`.
 
 :::note
 If you can't pull the node image, use the script or the Go approach: they only need the binary.
