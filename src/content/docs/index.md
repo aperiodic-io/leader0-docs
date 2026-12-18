@@ -7,7 +7,8 @@ leader0 is a message broker for market data. Your feed handlers append ticks, yo
 and archivers read them, and nothing changes under either of them when a node dies.
 
 It's written in Rust, it's open source (Apache-2.0), and we built it at
-[Aperiodic](https://aperiodic.io) for our own market-data pipelines.
+[Aperiodic](https://aperiodic.io) for our own market-data pipelines. It's developed in the
+[public repository](https://github.com/aperiodic-io/leader0), which takes pull requests.
 
 ## The short version
 

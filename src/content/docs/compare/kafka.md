@@ -21,7 +21,7 @@ Redpanda is the better choice, the page says so.
 | Duplicates from two producers | Both stored. The idempotent producer only covers one producer's own retries                                                   | Dropped at ingest within the dedup window                    |
 | Reader position               | An offset in a partition                                                                                                      | A cursor valid on every node                                 |
 | Total order across producers  | Yes, per partition                                                                                                            | No: exact per writer, no single order across writers         |
-| Ecosystem                     | Huge: Connect, Streams, Schema Registry, every language                                                                       | Rust, Go, Python, C and C++ SDKs                             |
+| Ecosystem                     | Huge: Connect, Streams, Schema Registry, every language                                                                       | Rust, Go, Python, C, C++ and TypeScript SDKs                 |
 
 ## Partitions and hot symbols
 

@@ -103,8 +103,8 @@ object store, and alert on `leader0_archive_lag_seconds`. Appends never wait for
 If you'd rather not run an archiver, the clustered node can export chosen streams to a Parquet +
 Delta Lake table in your object store, partitioned by stream and day. Each row carries the event's
 stream, writer, sequence, event time, accept time, dedup id and payload, and DuckDB, Spark, Trino
-and DataFusion read the table without a leader0 decoder. Its configuration isn't in these docs yet;
-see the [repository](https://github.com/aperiodic-io/leader0).
+and DataFusion read the table without a leader0 decoder. Its configuration is in
+[retention](/operate/retention#export-to-parquet-and-delta).
 
 ## How much hardware
 

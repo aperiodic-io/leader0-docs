@@ -1,12 +1,12 @@
 ---
 title: CLI
-description: Every subcommand of leader0-node and leader0-node-community, with its flags, defaults and an example.
+description: Every subcommand of leader0-node and leader0-node-single, and the leader0-kafka invocation, with its flags, defaults and an example.
 sidebar:
   order: 1
 ---
 
 Both binaries are a node and its admin CLI in one. `leader0-node` runs a cluster;
-`leader0-node-community` runs one node. Commands that talk to a running cluster take
+`leader0-node-single` runs one node. A third, `leader0-kafka`, is [the Kafka listener](/operate/kafka-listener). Commands that talk to a running cluster take
 `--cluster <cluster.json>` (the client file `init` writes); commands that work on a node's
 data directory take `--config <node.json>`. `--help` on any subcommand prints the same.
 
@@ -142,14 +142,14 @@ leader0-node read --cluster cluster/cluster.json --stream nasdaq/trades.aapl --l
 Append demo events (descending event time, ascending sequence) and print each ack: which node
 took it, how many copies, and a bitmask of the nodes that hold it.
 
-| Flag               | Default       |                               |
-| ------------------ | ------------- | ----------------------------- |
-| `--cluster <path>` | required      |                               |
-| `--count <n>`      | `10`          |                               |
-| `--copies <k>`     | `2`           | Copies each append waits for. |
-| `--stream <name>`  | `market`      |                               |
-| `--writer <name>`  | `demo-writer` |                               |
-| `--node <i>`       | `0`           | Node to send to.              |
+| Flag               | Default                           |                               |
+| ------------------ | --------------------------------- | ----------------------------- |
+| `--cluster <path>` | required                          |                               |
+| `--count <n>`      | `10`                              |                               |
+| `--copies <k>`     | smaller of the node count and `2` | Copies each append waits for. |
+| `--stream <name>`  | `market`                          |                               |
+| `--writer <name>`  | `demo-writer`                     |                               |
+| `--node <i>`       | `0`                               | Node to send to.              |
 
 ```sh
 leader0-node demo --cluster cluster/cluster.json --count 5
@@ -237,7 +237,7 @@ list 1 is with 4 of 4 nodes; the others take it from them
 
 ### backup
 
-Export a **stopped** node to one file that `leader0-node-community restore` takes: every
+Export a **stopped** node to one file that `leader0-node-single restore` takes: every
 stream's batches and every reader group's position. Refused unless the node's list gives it
 every stream and repair has filled every log it holds. See
 [Backups and restore](/operate/backups).
@@ -271,7 +271,7 @@ missing or doesn't read (unless `--lossy`), and prints what it did and how long 
 leader0-node restore --config cluster/node-0.json
 ```
 
-## leader0-node-community
+## leader0-node-single
 
 The same config and `cluster.json` files. Every command talks to the one node, so there's no
 `--node`.
@@ -304,17 +304,23 @@ start until `restore` is run again.
 | `restore` | `--config <path>`, `--from <backup file>` (both required)                                                                                                     |
 
 ```sh
-leader0-node-community init --dir ./single --segment-mb 64
-leader0-node-community serve --config ./single/node-0.json
-leader0-node-community status --cluster ./single/cluster.json
-leader0-node-community streams --cluster ./single/cluster.json --prefix nasdaq/
-leader0-node-community stored --cluster ./single/cluster.json
-leader0-node-community read --cluster ./single/cluster.json --stream nasdaq/trades.aapl
-leader0-node-community scrub --cluster ./single/cluster.json
-leader0-node-community backup --config ./single/node-0.json --to ./node.backup
-leader0-node-community restore --config ./restored/node-0.json --from ./node.backup
+leader0-node-single init --dir ./single --segment-mb 64
+leader0-node-single serve --config ./single/node-0.json
+leader0-node-single status --cluster ./single/cluster.json
+leader0-node-single streams --cluster ./single/cluster.json --prefix nasdaq/
+leader0-node-single stored --cluster ./single/cluster.json
+leader0-node-single read --cluster ./single/cluster.json --stream nasdaq/trades.aapl
+leader0-node-single scrub --cluster ./single/cluster.json
+leader0-node-single backup --config ./single/node-0.json --to ./node.backup
+leader0-node-single restore --config ./restored/node-0.json --from ./node.backup
 ```
 
 A cluster's commands (`place`, `repair`) are refused by name, pointing at `leader0-node`; so is
-`init --nodes` above 1. There's no `demo` or `owner` in the Community binary;
-`leader0-node demo --copies 1` works against a Community node.
+`init --nodes` above 1. There's no `demo` or `owner` in this binary; `leader0-node demo` works against a single node (without
+`--copies` it waits for one copy there).
+
+## leader0-kafka
+
+`leader0-kafka <config.json>` runs the experimental, off-by-default Kafka listener beside the nodes. It
+takes one argument, its config file, and has no subcommands. See
+[the Kafka listener](/operate/kafka-listener).

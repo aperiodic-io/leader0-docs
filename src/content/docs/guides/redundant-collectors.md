@@ -2,7 +2,7 @@
 title: Run A/B feed handlers without duplicates
 description: Two collectors on the same exchange feed, one stream, every trade stored and read once. Setup, full Go code, failover and window sizing.
 sidebar:
-  order: 3
+  order: 6
 ---
 
 Run two feed handlers on the same exchange feed, write both into one stream, and have every
@@ -194,7 +194,8 @@ func main() {
 
 In production each collector is its own process, on its own host, with its own exchange
 connection, and `collect` reads from your websocket handler instead of a channel. The Rust SDK
-works the same way: `client.producer(stream, "collector-a")`, then `send(time_us, id, raw)`.
+works the same way: `client.producer(stream, "collector-a")`, then `send(time_us, id, raw)`, and so
+do the [Python](/guides/python) and [TypeScript](/guides/typescript) ones (call `flush` before `sync`).
 
 ## What happens on failover
 
@@ -223,8 +224,9 @@ The consumer's window follows when the node accepted each batch, not your exchan
 Watch `DuplicatesSkipped()` (Rust: `duplicates_skipped()`): a steady trickle during node restarts
 is normal, and those are copies your strategy never saw.
 
-Readers without that state see both copies: a Go `Tail` or `Follow`, and the CLI's `read`. Make
-anything downstream of those idempotent on the trade id.
+Readers without that state see both copies: a Go `Tail` or `Follow`, the CLI's `read`, and every
+consumer of the Python, TypeScript, C and C++ clients, which have no dedup window of their own.
+Make anything downstream of those idempotent on the trade id.
 
 ## Ordering across the two writers
 

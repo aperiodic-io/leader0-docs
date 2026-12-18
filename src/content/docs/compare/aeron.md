@@ -23,7 +23,7 @@ If you need one total order (a matching engine, a sequencer), that's Aeron Clust
 | On a node failure         | Cluster elects a new Raft leader                                                             | No election; the client resends to another node                    |
 | Replay to a late joiner   | Replay a recording, then merge with the live stream                                          | Read from any cursor or time, then keep tailing                    |
 | Duplicates from A/B feeds | Not built in; your application drops them                                                    | Dropped at ingest by dedup id, within a window                     |
-| Clients                   | Java, C, C++ in the repository; .NET separately                                              | Rust, Go, Python, C and C++                                        |
+| Clients                   | Java, C, C++ in the repository; .NET separately                                              | Rust, Go, Python, C, C++ and TypeScript                            |
 | Licence                   | Apache-2.0; Aeron Premium (commercial) adds features such as DPDK kernel bypass              | Apache-2.0                                                         |
 
 ## Archive: recording on one host

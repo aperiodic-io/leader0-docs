@@ -20,7 +20,7 @@ specific to Redpanda.
 | Memory                    | Allocated up front, partitioned and pinned to cores                                                    | Budgets sized from the memory limit at startup; idle streams leave RAM     |
 | Object storage            | Tiered Storage, an Enterprise feature                                                                  | Tiered streams, off-site archive and Parquet export, all Apache-2.0        |
 | Licence                   | Redpanda Community Edition License; free up to 50 cores per organization                               | Apache-2.0                                                                 |
-| Protocol and clients      | Kafka API, so every Kafka client                                                                       | Its own protocol; Rust, Go, Python, C and C++ clients                      |
+| Protocol and clients      | Kafka API, so every Kafka client                                                                       | Its own protocol; Rust, Go, Python, C, C++ and TypeScript clients          |
 | Duplicates from A/B feeds | Both copies stored (the idempotent producer covers one producer's retries)                             | Dropped at ingest by dedup id, within a window                             |
 | Managed service           | Redpanda Cloud                                                                                         | None; you run it                                                           |
 

@@ -7,7 +7,7 @@ sidebar:
 
 Each node reads one JSON file (`serve --config`). `leader0-node init` writes one with every key
 at its default, which is the easiest starting point. Both binaries read the same file; the
-Community binary refuses the keys that need a cluster, by name.
+single-node binary (`leader0-node-single`) refuses the keys that need a cluster, by name.
 
 Required keys: `id`, `domain`, `data_dir`, `token`, `peers`. Everything else has a default.
 Sizes are bytes, times milliseconds, unless the name says otherwise.
@@ -52,13 +52,13 @@ They're marked "memory plan": a share of the limit, never more than the fixed de
 
 ### `tokens` entries
 
-| Key                  | Type            | Default  | What it does                                                                                            |
-| -------------------- | --------------- | -------- | ------------------------------------------------------------------------------------------------------- |
-| `token`              | string          | required | The secret.                                                                                             |
-| `prefixes`           | list of strings | required | Streams it reaches. End each with `/` or `.`.                                                           |
-| `read`               | bool            | `true`   | May read.                                                                                               |
-| `write`              | bool            | `true`   | May append and delete.                                                                                  |
-| `append_bytes_per_s` | integer         | none     | Append rate, with one second of burst; counted across the cluster. Not applied by the Community binary. |
+| Key                  | Type            | Default  | What it does                                                                                                                                           |
+| -------------------- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `token`              | string          | required | The secret.                                                                                                                                            |
+| `prefixes`           | list of strings | required | Streams it reaches. End each with `/` or `.`.                                                                                                          |
+| `read`               | bool            | `true`   | May read.                                                                                                                                              |
+| `write`              | bool            | `true`   | May append and delete.                                                                                                                                 |
+| `append_bytes_per_s` | integer         | none     | Append rate through this node, with one second of burst. Each node counts on its own: a client that appends through three nodes gets three times this. |
 
 Unknown fields in a token entry are refused. See [TLS and tokens](/operate/security).
 
@@ -141,7 +141,7 @@ the longest matching class. See [Retention and stream classes](/operate/retentio
 
 ## Control plane
 
-Cluster only: the Community binary refuses `control: true`.
+Cluster only: `leader0-node-single` refuses `control: true`.
 
 | Key                    | Type          | Default        | What it does                                                                                                                                        |
 | ---------------------- | ------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -178,6 +178,6 @@ None by default: nothing is put.
 
 ## Other keys
 
-| Key      | What it's for                                                                                       |
-| -------- | --------------------------------------------------------------------------------------------------- |
-| `export` | A Parquet + Delta Lake table of the streams whose class says `export: true`. Beyond this reference. |
+| Key      | What it's for                                                                                                                                                   |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `export` | A Parquet + Delta Lake table of the streams whose class says `export: true`. See [Export to Parquet and Delta](/operate/retention#export-to-parquet-and-delta). |

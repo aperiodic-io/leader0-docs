@@ -123,6 +123,39 @@ Plus `process_resident_memory_bytes`, `process_cpu_seconds_total` and `process_o
 | `leader0_archive_failures_total{destination}` | Passes that failed. The node's log says why.                                                  |
 | `leader0_archive_skipped_total{destination}`  | Batches the node dropped (its cap, a stream's retention) before the store held them.          |
 
+The archive's other series, `leader0_archive_chunks_total`, `leader0_archive_bytes_total` and
+the rest of `leader0_archive_*_total`, count what the node put, pruned and compacted. If you cap uploads
+with `object_store.upload_bytes_per_sec`, `leader0_upload_waited_seconds_total` and
+`leader0_upload_bytes_total` show what the cap held back and what went out, and
+`leader0_upload_limit_lifted` is 1 while the cap is lifted because the disk write gate is closed.
+
+### Repair
+
+Every node follows each peer's log and fetches what it lacks
+([Architecture](https://github.com/aperiodic-io/leader0/blob/main/docs/ARCHITECTURE.md)). These
+show what that costs:
+
+| Metric                                      | Meaning                                                                                                                                                     |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `leader0_repair_pass_seconds`               | Histogram of completed repair passes, failed ones included. A caught-up pass is cheap; a long one means this node has a backlog.                            |
+| `leader0_peer_requests_total{kind}`         | This node's requests to peers: `Placement`, `Inventory` (one per page) and `FetchLog`. Failed ones count.                                                   |
+| `leader0_inventory_frontiers_total`         | Log frontiers decoded from peers' inventory pages, repeats included.                                                                                        |
+| `leader0_inventory_frontiers_dropped_total` | Of those, frontiers skipped because this node doesn't hold the stream.                                                                                      |
+| `leader0_repair_resent_total`               | Batches a repair pass sent a peer again because the peer hadn't confirmed them. A pass sends at most about 64 MiB, so a large backlog takes several passes. |
+| `leader0_repair_fetched_bytes_total{peer}`  | Bytes this node fetched from each peer to fill its own logs.                                                                                                |
+
+### Export
+
+With an [`export`](/operate/retention#export-to-parquet-and-delta) section configured, a node
+reports its passes: `leader0_export_rows_total`, `leader0_export_files_total`,
+`leader0_export_commits_total`, `leader0_export_removed_files_total`,
+`leader0_export_compactions_total` and `leader0_export_checkpoints_total` count what it wrote.
+`leader0_export_failures_total` counts passes that failed (the log says why), and
+`leader0_export_lag_seconds` is how long the oldest event waiting to be exported has waited (0:
+none). `leader0_export_skipped_total` counts sequences of a `tier: false` class that retention trimmed
+before the export read them; alert when it rises. `leader0_export_late_copies_total` counts
+keyed events skipped as a copy of an id already exported within the dedup window.
+
 ### Moving streams
 
 `leader0_streams_leaving`, `leader0_streams_released_total` and `leader0_nodes_replaced_total`

@@ -33,7 +33,9 @@ next to your current pipeline and compare the outputs.
 
 ## Does it speak the Kafka protocol?
 
-No. Clients use leader0's own protocol, through its SDKs. There's no HTTP API either.
+Not by default. Clients use leader0's own protocol, through its SDKs. There's no HTTP API either.
+An experimental Kafka listener, `leader0-kafka`, is a separate binary that runs only if you start
+it, and isn't full Kafka compatibility. See [the Kafka listener](/operate/kafka-listener).
 
 ## Which languages?
 
@@ -49,9 +51,10 @@ Apache-2.0: that license can't be taken back.
 
 ## Can I send a pull request?
 
-The public repository is exported from our main repository, so it can't merge pull requests
-directly. Please [open an issue](https://github.com/aperiodic-io/leader0/issues). We make the change
-upstream.
+Yes. leader0 is developed in its public repository and takes pull requests. Sign off every
+commit (`git commit -s`, the Developer Certificate of Origin) and write the test first; see
+[CONTRIBUTING.md](https://github.com/aperiodic-io/leader0/blob/main/CONTRIBUTING.md). For a bug
+or an idea, you can also [open an issue](https://github.com/aperiodic-io/leader0/issues).
 
 ## Why does a dead node still show a latency bump?
 
@@ -73,12 +76,13 @@ can restore an empty cluster from. See [Backups and restore](/operate/backups).
 Yes. `client.delete(stream)` in Rust deletes every writer log of the stream on every node, and a
 node that was down during the delete can't bring it back. To see what's there,
 `client.streams(prefix)` or `leader0-node streams --prefix` lists stream names through any node.
-Neither is in the Go SDK yet.
+The Go, Python and TypeScript SDKs have both too.
 
 ## Is there a container image?
 
 Yes: `ghcr.io/aperiodic-io/leader0`, built from `main`. [Run a cluster](/operate/cluster)
-shows a Kubernetes StatefulSet and a systemd unit.
+shows a Kubernetes StatefulSet and a systemd unit. For one node, run the same image with
+`leader0-node init --nodes 1`; there's no separate single-node image.
 
 ## What's with the name?
 

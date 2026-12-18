@@ -7,8 +7,8 @@ sidebar:
 
 You upgrade a cluster one node at a time while it keeps serving. Rolling back is the same
 steps with the older binary, with a few exceptions this page lists. Images are
-published per commit (`sha-<commit>`); "release" here means the build you're moving from and the
-one you're moving to.
+published per release (`:<version>`, `:<major.minor>` and `:latest`); "release" here means the
+build you're moving from and the one you're moving to.
 
 ## Rolling upgrade
 
@@ -16,7 +16,7 @@ For each node in turn:
 
 1. **Stop it** with SIGTERM. It drains: answers the requests it took, syncs its log and exits
    (see [Run a cluster](/operate/cluster#stopping-sigterm-drains)).
-2. **Replace the binary.**
+2. **Replace the binary.** `leader0-node --version` prints which release you've got.
 3. **Start it.** It recovers from its log and starts serving.
 4. **Wait until it has caught up** before you touch the next node:
    - `/health` answers `200`;
@@ -37,18 +37,18 @@ previous one, written to, read from, then rolled back.
 
 ### On Kubernetes
 
-Pin the image to one `sha-<commit>` tag, never `latest`. The StatefulSet replaces pods on its
+Pin the image to one version tag (`:0.9.0`), never `latest`. The StatefulSet replaces pods on its
 own, but it doesn't know whether repair has caught up, so hold it with a partition and let one
 pod go at a time, highest ordinal first:
 
 ```sh
 kubectl patch statefulset leader0 -p '{"spec":{"updateStrategy":{"rollingUpdate":{"partition":3}}}}'
-kubectl set image statefulset/leader0 leader0=ghcr.io/aperiodic-io/leader0:sha-<commit>
+kubectl set image statefulset/leader0 leader0=ghcr.io/aperiodic-io/leader0:<version>
 kubectl patch statefulset leader0 -p '{"spec":{"updateStrategy":{"rollingUpdate":{"partition":2}}}}'
 # wait for step 4 above, then partition 1, wait, then 0
 ```
 
-`leader0_build_info{commit}` then names the same commit on every node.
+`leader0_build_info{version,commit}` then names the same release on every node.
 
 ## The release rule
 
@@ -62,6 +62,11 @@ kubectl patch statefulset leader0 -p '{"spec":{"updateStrategy":{"rollingUpdate"
    telling you to rename it. The release after refuses the old name, by name. Two are refused
    now: `archive` (rename it `object_store`) and the old packs store (`packs`, or a class with
    `pack`: name the store `object_store` and mark the class `tier: true`).
+5. **A new optional field is ignored by an older node.** Repair's inventory request carries an
+   optional `placement` field (its own format, 1) with the asking node's current and unsettled
+   node lists, so that a peer leaves out the logs of streams none of those lists places on the
+   asker. An older peer ignores it and answers as before, and a peer that gets no field from an
+   older asker doesn't filter, so a cluster of two builds repairs while you roll.
 
 ## Upgrade nodes before clients
 
@@ -126,6 +131,27 @@ check:
   a node with write caching (`flush_delay_ms` > 0) that hurts tail latency on slower disks, and
   the node warns at startup. Remove the line unless you've measured that it helps on your NVMe
   disks.
+
+## Changes after 0.9.0
+
+0.9.0 is the first public release. These changes are on `main`, listed in the repository's
+[CHANGELOG.md](https://github.com/aperiodic-io/leader0/blob/main/CHANGELOG.md) as unreleased, and
+two of them break anything that uses the old names:
+
+- **`leader0-node-community` is now `leader0-node-single`.** Change what builds or runs it by
+  name: `cargo build --bin`, the release tarballs and a `LEADER0_NODE_BIN` variable. Its
+  `--version` prints the new name.
+- **The Community image `ghcr.io/aperiodic-io/leader0-community` is no longer published.** Its
+  0.9.0 tags remain. Run one node from `ghcr.io/aperiodic-io/leader0` with a one-node config
+  (`leader0-node init --nodes 1`); see [Run a cluster](/operate/cluster#the-container-image).
+- **`leader0-node demo` waits for fewer copies on a small cluster**: two, or the number of
+  nodes if that is fewer, unless `--copies` says otherwise. On one node it no longer has its
+  appends refused.
+- **The Delta export reads more of what other tools write, and refuses by name what it can't
+  apply.** A table that has UUID or multi-part checkpoints the node needs, `delta.appendOnly`,
+  table features, deletion vectors, Delta actions or fields it doesn't know, or a key given
+  twice in a line is refused when the node reads it. See
+  [Export to Parquet and Delta](/operate/retention#export-to-parquet-and-delta).
 
 ## Limits
 

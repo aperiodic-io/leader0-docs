@@ -2,7 +2,7 @@
 title: Handling failed appends
 description: What a producer keeps in flight, why acks arrive oldest first, the three ways an append can fail, and what to do about each.
 sidebar:
-  order: 4
+  order: 7
 ---
 
 Most appends just succeed: the SDK retries timeouts and dead nodes for you, and a retry is never
@@ -63,15 +63,21 @@ The batch is still stored once. The Go SDK waits for `RPCTimeout` before it move
 | Outcome unknown | `e.outcome_unknown()` | `ErrOutcomeUnknown` | Maybe         | No                     |
 | Still in flight | `e.still_in_flight()` | `ErrStillInFlight`  | Not yet known | Yes                    |
 
+The [Python](/guides/python) and [TypeScript](/guides/typescript) clients name the same three:
+`Refused`, `OutcomeUnknown` and `StillInFlight` in Python, `RefusedError`, `OutcomeUnknownError` and
+`StillInFlightError` in TypeScript.
+
 ### Refused
 
 A node said no and nothing of the batch is stored, for example because its token may not write to
-the stream, or because the stream was deleted after the producer was created. The producer
+the stream, because the stream was deleted after the producer was created, or because a node
+has promised the stream to an [owner](/guides/rust) (plain writers are refused from then on, with a
+bare rejection, until the stream is deleted). The producer
 carries on in a new epoch of its writer. Batches you'd already sent after
 the refused one are reported refused too, even if a node stored them: they sit past a gap in the
 old epoch, and no reader reads them.
 
-**What to do:** find out why (a token that may not write refuses the next batch too), then send
+**What to do:** find out why (a token that may not write, or an owned stream, refuses the next batch too), then send
 those events again if you still may. Reusing the same dedup ids is fine: a copy stranded past the gap
 is never read, and the nodes forget its ids once the writer's new epoch arrives.
 

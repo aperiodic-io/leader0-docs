@@ -87,7 +87,7 @@ the SDK already retries, so nothing is lost and the writer slows down. Reads, th
 token and peers are never limited.
 
 On `leader0-node` the rate is counted once for the whole cluster, by one node chosen per
-token. If that node goes down, a new count starts, which grants one extra burst. The Community
+token. If that node goes down, a new count starts, which grants one extra burst. The single-node
 binary doesn't apply the limit.
 
 `/metrics` shows each token's traffic and waits under its prefixes, never the token itself:
@@ -138,6 +138,8 @@ Clients:
   `tls://` addresses.
 - **Go SDK:** set `client.TLS` to a `*tls.Config` before the first request (nil `RootCAs`
   uses the system's CAs).
+- **Python SDK:** pass `ca_file` or `ssl_context` to the client (neither: the system's CAs).
+- **TypeScript SDK:** pass `ca` (PEM) in the client's options (none: the system's CAs).
 
 TLS is rustls with the ring provider. Tokens still say who's asking; TLS only protects the
 connection. There are no client certificates.

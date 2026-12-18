@@ -22,7 +22,7 @@ choice.
 | Control plane             | Runs in WarpStream's cloud; agents run in your VPC                        | Inside the nodes; nothing outside your network                       |
 | Inter-zone traffic        | Avoided: data goes to object storage, not to other agents                 | Replication crosses failure domains by design                        |
 | History                   | Everything is already in object storage                                   | Recent data on disk; tiered classes readable from S3; Parquet export |
-| Protocol                  | Kafka; standard Kafka clients                                             | Its own; Rust, Go, Python, C and C++ clients                         |
+| Protocol                  | Kafka; standard Kafka clients                                             | Its own; Rust, Go, Python, C, C++ and TypeScript clients             |
 | Duplicates from A/B feeds | The Kafka protocol has no dedup across producers                          | Dropped at ingest by dedup id, within a window                       |
 
 ## Latency is the trade
@@ -80,7 +80,7 @@ object store set in the config gets a copy of every acknowledged batch.
 ### Does WarpStream run fully self-hosted?
 
 Its architecture page describes agents in your VPC and the control plane in WarpStream's cloud. leader0
-has no external service: the nodes keep their own membership in a Raft control plane.
+has no external service: the nodes take their peers from their config, and an optional Raft control plane (`control: true`) runs inside them.
 
 ## Sources
 

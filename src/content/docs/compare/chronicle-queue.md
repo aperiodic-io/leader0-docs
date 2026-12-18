@@ -20,7 +20,7 @@ the record has to survive a dead machine and readers on other hosts need it.
 | Network file systems      | Not supported; replication is the supported multi-host option                                | Not needed                                                 |
 | Retention                 | Files roll by cycle (hourly, daily and others) and are kept forever by default               | Per-stream byte and age limits, tiering to an object store |
 | Duplicates from A/B feeds | Not built in; your application drops them                                                    | Dropped at ingest by dedup id, within a window             |
-| Clients                   | Java; a C++ version is available from Chronicle                                              | Rust, Go, Python, C and C++                                |
+| Clients                   | Java; a C++ version is available from Chronicle                                              | Rust, Go, Python, C, C++ and TypeScript                    |
 | Licence                   | Apache-2.0; Enterprise (commercial) adds replication, encryption, timezone rollover and more | Apache-2.0, replication included                           |
 
 ## One host versus three

@@ -10,14 +10,14 @@ nodes, and repair fills in the rest. Backups are for what copies don't cover: lo
 whole cluster, a bad operator command, or moving data somewhere else. This page covers the
 one-file backup, restoring it, and `scrub`.
 
-## Back up a Community node
+## Back up a single node
 
 `backup` writes a **stopped** node to one file: every stream's batches and every reader group's
 position.
 
 ```sh
 systemctl stop leader0
-leader0-node-community backup --config /etc/leader0/node.json --to /backup/leader0-2026-12-13.backup
+leader0-node-single backup --config /etc/leader0/node.json --to /backup/leader0-2026-12-13.backup
 systemctl start leader0
 ```
 
@@ -34,8 +34,8 @@ refuses (`another node holds this data directory`).
 whose `data_dir` is empty or doesn't exist yet:
 
 ```sh
-leader0-node-community restore --config /etc/leader0/node.json --from /backup/leader0-2026-12-13.backup
-leader0-node-community serve --config /etc/leader0/node.json
+leader0-node-single restore --config /etc/leader0/node.json --from /backup/leader0-2026-12-13.backup
+leader0-node-single serve --config /etc/leader0/node.json
 ```
 
 ```text
@@ -55,8 +55,8 @@ restored node 0 from /backup/leader0-2026-12-13.backup: 1 logs, 4 batches, 344 b
 
 ## Back up a cluster node
 
-`leader0-node backup` exports one stopped cluster node to the same file format. A Community
-node's `restore` takes it.
+`leader0-node backup` exports one stopped cluster node to the same file format. The single-node
+binary's `restore` takes it.
 
 ```sh
 leader0-node backup --config node-0.json --to /backup/cluster-node-0.backup
@@ -85,7 +85,7 @@ or back up each node with `--partial`.
 Stop one node at a time: the other two keep serving and acknowledging writes while it's down.
 
 :::note
-The backup file restores into a Community node. There's no command to load it back into a
+The backup file restores into a single node. There's no command to load it back into a
 cluster.
 :::
 
@@ -108,7 +108,7 @@ leader0-node scrub --cluster cluster.json --node 1
 }
 ```
 
-The Community binary's `scrub` finds damage but can't fix it: there's no peer to restore
+The single-node binary's `scrub` finds damage but can't fix it: there's no peer to restore
 from. Restore from a backup instead.
 
 Run it on a schedule, a node at a time, and alert on `damaged` above 0.
@@ -168,7 +168,7 @@ Run a restore into a spare cluster once before you need it, and time it.
 - `backup` needs the node stopped.
 - A backup is a point in time: anything appended after it is not in it.
 - Neither a backup file nor a snapshot of a node's disk includes the object store's contents.
-  A Community node with an `object_store` says so after `backup`: chunks that only the store
+  A single node with an `object_store` says so after `backup`: chunks that only the store
   holds (a tiered stream's past what the node keeps on disk) aren't in the file. Back up the
   store with it.
-- Cluster backups restore into a Community node only.
+- Cluster backups restore into a single node only.
