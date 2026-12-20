@@ -53,7 +53,7 @@ you configure one, as an off-site archive an empty cluster can be restored from.
 The appeal of diskless Kafka for market data is cheap, long history. leader0 gets there from the
 other side: a stream class marked `tier: true` keeps, say, a day on the nodes' disks and a year in S3,
 and a read from further back than a node holds is served from the store by any node. Chosen streams
-can also be exported to a Parquet + Delta Lake table that DuckDB, Spark, Trino and DataFusion read
+can also be exported to a Delta Lake or Iceberg table that DuckDB, Spark, Trino and DataFusion read
 directly. See [Tiered streams and the object store](/operate/retention#tiered-streams-and-the-object-store).
 
 ## When to pick WarpStream

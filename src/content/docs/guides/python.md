@@ -208,9 +208,11 @@ Every error is a `Leader0Error`. The ones you'll handle:
 | `Timeout`, `TransportError`, `Closed` | A request timed out, a connection failed, or the client is closed |
 
 What to do about each failed append is on [Handling failed appends](/guides/append-failures). In
-Python a refused or unknown batch makes every later batch of that producer fail the same way:
-once `flush` or `sync` raises `Refused` or `OutcomeUnknown`, open another producer with
-`client.producer` and send the events again if you still may.
+Python a refused or unknown batch is told once, with every batch after it that was in flight: they
+lie past a gap in the epoch, and none is sent again. The producer goes on in a new epoch,
+numbering from 0, and the events you sent and hadn't flushed go there. Send the events of the
+failed batches again if you still may. Epochs are taken under a lock, so producers opened at once
+on several threads never share one.
 
 ## TLS and timeouts
 

@@ -178,6 +178,6 @@ None by default: nothing is put.
 
 ## Other keys
 
-| Key      | What it's for                                                                                                                                                   |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `export` | A Parquet + Delta Lake table of the streams whose class says `export: true`. See [Export to Parquet and Delta](/operate/retention#export-to-parquet-and-delta). |
+| Key      | What it's for                                                                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `export` | A Delta Lake or Iceberg table of the streams whose class says `export: true`. See [Export to Parquet, Delta and Iceberg](/operate/retention#export-to-parquet-delta-and-iceberg). |

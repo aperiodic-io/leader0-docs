@@ -20,8 +20,9 @@ exchange ──► collector-a ──┐                        ┌──► arc
 - Each collector is a producer with **its own writer name** (`collector-a`, `collector-b`).
   Two processes must never share a writer name.
 - Both send each trade with the **same dedup id**: the exchange's trade id.
-- The node that accepts the second copy sees an id it already holds within the window and drops
-  it.
+- The node that accepts the second copy sees an id of a batch it has already acknowledged within
+  the window, and drops it. A copy that arrives before that ack is stored, and the `Consumer`
+  skips it.
 - If a copy slips past the write path anyway, the `Consumer` skips it.
 
 ## 1. Turn on dedup on every node
@@ -209,8 +210,8 @@ also tries the next node when the first is slow to answer) and are still acknowl
 once 2 of 3 nodes hold them. During that move, the two copies of a trade can be accepted by two
 different nodes within moments of each other, and then both are stored.
 
-**A node restarts within the window.** It rebuilds its window from the log, but a copy that
-arrives at just the wrong moment can still get in.
+**A node restarts within the window.** On a cluster it rebuilds its window from the log as ids
+that drop nothing, so a copy that arrives after the restart gets in, and the `Consumer` skips it.
 
 ## The consumer is the second line of defense
 

@@ -94,7 +94,7 @@ the batch, with the fsync at most that many milliseconds later. The default, 0, 
 ### Can I keep history in S3 with both?
 
 Yes. Redpanda's Tiered Storage needs an Enterprise licence. leader0's tiered streams, off-site
-archive and Parquet + Delta Lake export are part of the Apache-2.0 code; see
+archive and Delta Lake and Iceberg export are part of the Apache-2.0 code; see
 [Tiered streams and the object store](/operate/retention#tiered-streams-and-the-object-store).
 
 ## Sources

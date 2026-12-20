@@ -22,7 +22,7 @@ better choice.
 | Retention default  | Acknowledged messages are deleted unless retention is set                                         | Reading deletes nothing; a byte or age limit drops events                                     |
 | Multi-tenancy      | Tenants and namespaces built in                                                                   | Tokens scoped to stream prefixes; tenants in the control plane                                |
 | Geo-replication    | Built in                                                                                          | No replication between clusters                                                               |
-| Object storage     | Tiered storage offloads older backlog to S3, GCS and others                                       | Tiered streams, off-site archive, Parquet + Delta Lake export                                 |
+| Object storage     | Tiered storage offloads older backlog to S3, GCS and others                                       | Tiered streams, off-site archive, Delta Lake or Iceberg export                                |
 
 ## Deduplication with two feed handlers
 

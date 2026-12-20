@@ -95,8 +95,21 @@ serves ApiVersions and SASL alone.
 - Acks 1 and all wait for the same owned append, which a majority of the stream's nodes holds.
   Acks 0 answers nothing, and the connection waits for the append.
 - gzip, snappy, lz4 and zstd are read. A partition's record set over 4 MiB, on the wire or
-  decompressed, is refused with `MESSAGE_TOO_LARGE`; a request over 8 MiB closes the connection.
-  Fetch answers uncompressed batches.
+  decompressed, is refused with `MESSAGE_TOO_LARGE`. Fetch answers uncompressed batches.
+- A request over 100 MiB (Kafka's `socket.request.max.bytes`), or over `inflight_bytes` if that is
+  less, closes its connection before its body is read, and so does one over 512 KiB from a
+  client that hasn't signed in. A Produce of 16 partitions of 1 MiB is over 8 MiB, which was the
+  limit before; it is stored now. A request's body has `body_timeout_ms` to arrive, and a second
+  more for each MiB of it.
+- A Fetch answers at most 8 MiB in all, whatever its `max_bytes`, and one that names more than
+  10,000 partitions closes its connection. A partition's `max_bytes` of 8 MiB or more reads a
+  backlog now, in as many Fetches as it takes; it used to answer `KAFKA_STORAGE_ERROR` on every
+  try.
+- A connection's Produce requests are read ahead, up to 16, served together and answered in the
+  order they came. Any other request waits for the Produces before it. A partition has one append
+  in flight at a time: the batches that reach it meanwhile are stored as one append, in the
+  order they came, and each is answered once that append is held by a majority of the stream's
+  nodes.
 - A consumer group is a classic dynamic group: a session of 1 to 300 seconds, the leader's
   assignment. Per prefix at most 256 groups, 128 members a group, 16 protocols a member.
   Membership is in memory, so after a restart every consumer rejoins; committed offsets survive.
@@ -164,7 +177,7 @@ scraper can reach.
 
 `closed_total` outcomes: `unauthenticated` (a request before signing in, or a token no longer
 taken), `auth_failed`, `unsupported` (an API or version it doesn't serve), `malformed`,
-`oversized` (a length over the limit), `overloaded` (no room in `inflight_bytes` within
+`oversized` (a length over the limit: 100 MiB, or 512 KiB before sign-in), `overloaded` (no room in `inflight_bytes` within
 `body_timeout_ms`), `slow_request` (a body not sent within it) and `idle_unauthenticated`. A rise
 in `unsupported` is a client that needs what the listener doesn't serve: its log names the
 client, the API and the version.
