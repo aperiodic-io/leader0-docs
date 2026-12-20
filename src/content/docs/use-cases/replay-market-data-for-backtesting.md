@@ -64,7 +64,7 @@ which is handy for checking a replay. See [Ordering](/concepts/ordering).
 ## Event time and accept time
 
 Every event carries the event time the feed handler gave it, normally the exchange's timestamp in
-microseconds. The Parquet + Delta Lake export adds the time the cluster accepted each batch
+microseconds. The Parquet export (Delta Lake or Iceberg) adds the time the cluster accepted each batch
 (`accept_ms`) beside `event_time_us`. The first says when the exchange stamped an event, the second
 when it reached your cluster, which matters when a backtest must not act on data before it arrived.
 
@@ -75,7 +75,7 @@ mounted filesystem. A read from further back than a node holds is served from th
 node, byte for byte, so the replay code doesn't change. See
 [Tiered streams and the object store](/operate/retention#tiered-streams-and-the-object-store).
 
-For a sweep across many days and symbols, the export's Parquet + Delta Lake table fits better:
+For a sweep across many days and symbols, the export's Delta Lake or Iceberg table fits better:
 DuckDB, Spark, Trino and DataFusion read it directly, partitioned by stream and day.
 
 ## FAQ
@@ -108,5 +108,5 @@ beginning next to 10 or 20 live ones; its charts are in the
 
 - leader0, [Reading](/concepts/reading), [Ordering](/concepts/ordering),
   [Retention and stream classes](/operate/retention), [Rust SDK](/guides/rust), and the
-  [README](https://github.com/aperiodic-io/leader0) for the Parquet + Delta Lake export.
+  [README](https://github.com/aperiodic-io/leader0) for the Parquet export to Delta Lake or Iceberg.
 - [Market-data broker benchmark](https://github.com/aperiodic-io/market-message-broker-benchmarks).

@@ -72,8 +72,11 @@ The [Python](/guides/python) and [TypeScript](/guides/typescript) clients name t
 A node said no and nothing of the batch is stored, for example because its token may not write to
 the stream, because the stream was deleted after the producer was created, or because a node
 has promised the stream to an [owner](/guides/rust) (plain writers are refused from then on, with a
-bare rejection, until the stream is deleted). The producer
-carries on in a new epoch of its writer. Batches you'd already sent after
+bare rejection, until the stream is deleted), or because a node holds a newer epoch of the
+writer, which another producer under the same name took with a clock ahead of yours. The producer
+carries on in a new epoch of its writer. After a bare rejection it asks the stream's nodes for
+the newest epoch they hold of the writer and starts above it, so a clock that ran ahead refuses
+you once, not until your own clock catches up. Batches you'd already sent after
 the refused one are reported refused too, even if a node stored them: they sit past a gap in the
 old epoch, and no reader reads them.
 

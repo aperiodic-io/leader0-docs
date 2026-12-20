@@ -61,6 +61,9 @@ consumer.commit(); // after you've made what you read durable
 - `send` only buffers, and **`sync` waits for the batches already flushed, so call `flush`
   first.** A producer keeps up to 128 batches (8 MiB) in flight and tells you their outcomes oldest
   first, through `flush` and `sync`.
+- A refused batch (`L0_REFUSED` from a flush or sync) is told once, with every later batch of its
+  epoch still in flight, and the producer goes on in a new epoch from 0: what you send after is
+  acknowledged there.
 - Every failure throws `leader0::Error`. `code()` is the C status, and `refused()` and
   `outcome_unknown()` are the classes on [Handling failed appends](/guides/append-failures).
 - `Tail::next` is a live feed of one stream from a cursor, and returns nothing when its wait times

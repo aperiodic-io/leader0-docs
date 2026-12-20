@@ -146,10 +146,11 @@ show what that costs:
 
 ### Export
 
-With an [`export`](/operate/retention#export-to-parquet-and-delta) section configured, a node
+With an [`export`](/operate/retention#export-to-parquet-delta-and-iceberg) section configured, a node
 reports its passes: `leader0_export_rows_total`, `leader0_export_files_total`,
 `leader0_export_commits_total`, `leader0_export_removed_files_total`,
-`leader0_export_compactions_total` and `leader0_export_checkpoints_total` count what it wrote.
+`leader0_export_compactions_total` and `leader0_export_checkpoints_total` (Delta only) count
+what it wrote.
 `leader0_export_failures_total` counts passes that failed (the log says why), and
 `leader0_export_lag_seconds` is how long the oldest event waiting to be exported has waited (0:
 none). `leader0_export_skipped_total` counts sequences of a `tier: false` class that retention trimmed

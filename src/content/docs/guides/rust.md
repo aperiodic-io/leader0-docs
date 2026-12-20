@@ -202,6 +202,12 @@ owner.told().await; // optional, best effort (0.5 s at most): readers on every n
 - Any other error leaves the outcome unknown, and the owner takes no more appends
   (`is_poisoned()`). Call `client.own` again, then check `owner.len()` (the next sequence number)
   or `owner.read(from, max_bytes)` to see what landed.
+- `own` claims at the clock. A node that refuses the claim because it is fenced at or above that
+  epoch (an owner whose clock ran ahead) is claimed past once, at the clock or one above its
+  fence, whichever is greater: the later claim takes the stream over, as any takeover does. A
+  second refusal is the answer. Two owners that claim at about the same moment can fence each
+  other once each, so an application that calls `client.own` again on every refusal takes turns
+  with the other: call it again on `e.reclaim()` only. Every SDK with owners does this.
 - Readers use a normal consumer. An owned stream's events come from the writer `__owner`.
 - `owner.current()` asks whether this owner still holds the stream, without fencing anyone.
   `client.delete_owned(stream, owner.epoch())` deletes it, unless a newer owner took over.

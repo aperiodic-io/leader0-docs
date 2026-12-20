@@ -151,7 +151,30 @@ two of them break anything that uses the old names:
   apply.** A table that has UUID or multi-part checkpoints the node needs, `delta.appendOnly`,
   table features, deletion vectors, Delta actions or fields it doesn't know, or a key given
   twice in a line is refused when the node reads it. See
-  [Export to Parquet and Delta](/operate/retention#export-to-parquet-and-delta).
+  [Export to Parquet, Delta and Iceberg](/operate/retention#export-to-parquet-delta-and-iceberg).
+- **The export can be an Iceberg table.** `export.format` is `delta` (the default, so nothing
+  changes for an existing table) or `iceberg`. A table's format is fixed: a node refuses a root
+  that holds the other format's table, and `parquet`, or any other value, is refused when the
+  config loads. See [Export as an Iceberg table](/operate/iceberg-export).
+- **The Kafka listener takes larger requests.** A request may be up to 100 MiB (Kafka's
+  `socket.request.max.bytes`), where 8 MiB closed the connection, and one from a client that
+  hasn't signed in up to 512 KiB. A Produce over 8 MiB is stored now, and a Fetch with a
+  partition `max_bytes` of 8 MiB or more reads a backlog where it answered `KAFKA_STORAGE_ERROR`.
+  A connection's Produce requests are served together. See [Kafka listener](/operate/kafka-listener).
+- **A producer refused by a newer epoch goes past it, in every SDK.** It asks the stream's nodes
+  for the newest epoch of its writer and starts above it, so a producer of the same writer name
+  whose clock ran ahead no longer shuts the others out until their clocks catch up. The C,
+  Python and TypeScript producers now go on in a new epoch after a refusal, as Rust and Go did,
+  where they used to fail every later batch until you opened another producer. An owner refused
+  by a fence above its clock claims again, once, past it. See
+  [Handling failed appends](/guides/append-failures).
+- **Write-path dedup drops an event only against a batch the node has seen acknowledged.** A
+  copy that arrives sooner is stored, and the `Consumer` skips it. This closes a case in which
+  dropping a duplicate could lose an acknowledged event when the first copy's batch was lost.
+  See [Dedup](/concepts/dedup#whats-best-effort).
+- **A node refuses to start on a damaged copy record of an owned stream** in `streams.redb`,
+  naming the stream, where it used to start without that stream's fence. Replace the node empty.
+  See [A node that refuses to start](/operate/backups#a-node-that-refuses-to-start).
 
 ## Limits
 

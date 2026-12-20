@@ -20,7 +20,7 @@ Everything in [github.com/aperiodic-io/leader0](https://github.com/aperiodic-io/
   prefix, consumer groups, cursors and live tails. Idle streams leave RAM for a summary on disk.
 - **The object store**: tiered streams that stay readable past their age on the nodes, an
   off-site archive of every acknowledged batch, `leader0-node restore` of an empty cluster from
-  it, and an export of chosen streams to a Parquet + Delta Lake table.
+  it, and an export of chosen streams to a Delta Lake or Iceberg table of Parquet files.
 - **TLS** between clients and nodes and between nodes, and static tokens scoped to stream prefixes.
 - **The SDKs** (Rust, Go, Python, C and C++, and TypeScript from source), and the wire protocol they speak.
 - **An experimental Kafka listener**, `leader0-kafka`: off unless you start it, and not full Kafka compatibility. See [the Kafka listener](/operate/kafka-listener).

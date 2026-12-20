@@ -70,7 +70,7 @@ against leader0's 4.3 ms. It's one machine, not dedicated hosts.
 | Message key for dedup or compaction | A dedup id per event; a [compacted stream](/concepts/compacted) for latest-value-per-key     |
 | Consumer group spreading partitions | A group is a saved position. Run one consumer per group per stream, and split work by stream |
 | Offset                              | A cursor, valid on every node                                                                |
-| Kafka Connect sink to a lake        | Your own archiver, or the built-in Parquet + Delta Lake export                               |
+| Kafka Connect sink to a lake        | Your own archiver, or the built-in Delta Lake or Iceberg export                              |
 | Schema Registry                     | None. Payloads are bytes; keep your schema in your code                                      |
 | Kafka clients in any language       | Rust, Go, Python, C, C++ and TypeScript SDKs                                                 |
 

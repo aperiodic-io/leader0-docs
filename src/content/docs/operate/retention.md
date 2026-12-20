@@ -1,6 +1,6 @@
 ---
 title: Retention and stream classes
-description: Cap each node's log, give streams and classes their own retention, delete and list streams, let idle streams leave RAM, tier to an object store and export to a Parquet and Delta Lake table.
+description: Cap each node's log, give streams and classes their own retention, delete and list streams, let idle streams leave RAM, tier to an object store and export to a Delta Lake or Iceberg table of Parquet files.
 sidebar:
   order: 2
 ---
@@ -9,7 +9,7 @@ leader0 keeps data at two levels: a cap on each node's whole log, and optional r
 stream or per class of streams (a Kafka topic's `retention.bytes` / `retention.ms`). This page
 shows how to set both, how to delete and list streams, what happens to streams nobody is using,
 how to keep history in an object store past what the nodes' disks hold, and how to export
-streams as a Parquet and Delta Lake table.
+streams as a Delta Lake or Iceberg table of Parquet files.
 
 ## The node's cap
 
@@ -251,12 +251,13 @@ grows. Appends never wait for the store.
 Tiered streams, the archive and its takeover work on one node or a cluster. The single-node
 binary, `leader0-node-single`, refuses `takeover_ms`.
 
-## Export to Parquet and Delta
+## Export to Parquet, Delta and Iceberg
 
-A node can write chosen streams to an object store as Parquet files in a Delta Lake table, which
-DuckDB (`delta_scan`), Spark, Trino and DataFusion read with no leader0 decoder. It's separate
-from the archive above: the archive is a copy leader0 restores from, and the export is a table
-for analysis. Name the table's location in `export`, and mark the classes to export:
+A node can write chosen streams to an object store as Parquet files in a Delta Lake table (the
+default) or an Apache Iceberg table, which DuckDB, Spark, Trino and DataFusion read with no
+leader0 decoder. It's separate from the archive above: the archive is a copy leader0 restores
+from, and the export is a table for analysis. Name the table's location in `export`, and mark the
+classes to export:
 
 ```json
 {
@@ -267,8 +268,10 @@ for analysis. Name the table's location in `export`, and mark the classes to exp
 }
 ```
 
-The table is at `url`: `_delta_log/` and Parquet files under `topic=<stream>/dt=<YYYY-MM-DD>/`
-(and `hr=<HH>/` with `hour`). Each row is one event: `stream`, `writer`, `epoch`, `seq`,
+A Delta table is at `url`: `_delta_log/` and Parquet files under `topic=<stream>/dt=<YYYY-MM-DD>/`
+(and `hr=<HH>/` with `hour`). For an Iceberg table, set `export.format` to `"iceberg"`: the layout,
+what it guarantees and how to read it are on [Export as an Iceberg table](/operate/iceberg-export).
+Each row, in either format, is one event: `stream`, `writer`, `epoch`, `seq`,
 `event_time_us`, `accept_ms`, `key` (the dedup key) and `payload`, both as binary. The export
 reads only what's durable on the node, skips an id it already exported within the dedup window,
 removes a deleted stream's rows, and merges small files. With `remote_retention_ms` on the class,
@@ -277,6 +280,7 @@ a file goes once its newest row is that old.
 | Key                            | Default    | What it does                                                                                           |
 | ------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------ |
 | `export.url`                   | none       | `s3://bucket/prefix`, or `file:///dir`: the table's root.                                              |
+| `export.format`                | `"delta"`  | `"delta"` or `"iceberg"`. Fixed for a table: a node refuses a root that holds the other format.        |
 | `export.options`               | `{}`       | The store's options. Credentials go in the environment (`AWS_*`).                                      |
 | `export.interval_ms`           | `5000`     | How often a pass runs.                                                                                 |
 | `export.timeout_ms`            | `10000`    | How long one call to the store may take, retries included.                                             |
@@ -286,7 +290,7 @@ a file goes once its newest row is that old.
 | `export.dedup_window_ms`       | the node's | The window within which a repeated id is skipped, by accept time. Neither set: nothing is skipped.     |
 | `export.compact_files`         | `10`       | Merge a partition's small files once it has this many (0: never).                                      |
 | `export.compact_grace_ms`      | `60000`    | A removed file leaves the store this long after, so a reader of the version before still finds it.     |
-| `export.checkpoint_interval`   | `10`       | A Delta checkpoint every this many commits (0: none).                                                  |
+| `export.checkpoint_interval`   | `10`       | A Delta checkpoint every this many commits (0: none). Delta only.                                      |
 | `export.key`, `export.columns` | none       | Partition by a value of each event, and promote values to typed columns. Fixed for a table. See below. |
 | `export.max_open_partitions`   | `1024`     | Key partitions one commit may open; further values go to `_other`.                                     |
 | `streams.*.export`             | `false`    | Export this class's streams. Needs `export`.                                                           |
@@ -302,8 +306,8 @@ On a cluster, `export` needs an `object_store`: each stream's archiver exports i
 node takes over if that node dies, so each event is exported once. Unknown keys under `export`
 are refused (unlike the node's own).
 
-The node reads back its own table when it starts, and accepts a table that Delta Kernel or
-delta-rs wrote or compacted: checkpoint rows in any order, and a commit with `commitInfo` and no
+The node reads back its own table when it starts. For a Delta table it accepts one that Delta
+Kernel or delta-rs wrote or compacted: checkpoint rows in any order, and a commit with `commitInfo` and no
 trailing newline. It refuses, by name, what it can't apply:
 
 - UUID checkpoints and multi-part checkpoints it would need to read the table;
