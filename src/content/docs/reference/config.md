@@ -6,8 +6,8 @@ sidebar:
 ---
 
 Each node reads one JSON file (`serve --config`). `leader0-node init` writes one with every key
-at its default, which is the easiest starting point. Both binaries read the same file; the
-single-node binary (`leader0-node-single`) refuses the keys that need a cluster, by name.
+at its default, which is the easiest starting point. Both editions read the same file; the
+open-source node refuses the keys that need a cluster, by name. Those are marked [Enterprise edition](/editions).
 
 Required keys: `id`, `domain`, `data_dir`, `token`, `peers`. Everything else has a default.
 Sizes are bytes, times milliseconds, unless the name says otherwise.
@@ -31,7 +31,7 @@ They're marked "memory plan": a share of the limit, never more than the fixed de
 | `data_dir`                 | path        | required | Where the log, indexes and stream summaries live.                                                                  |
 | `listen_tcp`               | `"ip:port"` | none     | The port clients and peers connect to. An IP, not a hostname.                                                      |
 | `listen_metrics`           | `"ip:port"` | none     | Plain-HTTP `/metrics`, `/health` and `/live`. No token: bind it privately.                                         |
-| `peers`                    | list        | required | The other nodes, each `{"id", "domain", "addr"}` (below). `[]` for a single node.                                  |
+| `peers`                    | list        | required | The other nodes, each `{"id", "domain", "addr"}` (below). `[]` for a single node; any peer is Enterprise.          |
 | `token`                    | string      | required | The unscoped token: every request a client can make, on every stream. Peers use it too unless `peer_token` is set. |
 | `peer_token`               | string      | none     | The token peers present. Required once `tokens` is non-empty.                                                      |
 | `tokens`                   | list        | `[]`     | Scoped client tokens (below).                                                                                      |
@@ -52,13 +52,13 @@ They're marked "memory plan": a share of the limit, never more than the fixed de
 
 ### `tokens` entries
 
-| Key                  | Type            | Default  | What it does                                                                                                                                           |
-| -------------------- | --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `token`              | string          | required | The secret.                                                                                                                                            |
-| `prefixes`           | list of strings | required | Streams it reaches. End each with `/` or `.`.                                                                                                          |
-| `read`               | bool            | `true`   | May read.                                                                                                                                              |
-| `write`              | bool            | `true`   | May append and delete.                                                                                                                                 |
-| `append_bytes_per_s` | integer         | none     | Append rate through this node, with one second of burst. Each node counts on its own: a client that appends through three nodes gets three times this. |
+| Key                  | Type            | Default  | What it does                                                                                                                           |
+| -------------------- | --------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `token`              | string          | required | The secret.                                                                                                                            |
+| `prefixes`           | list of strings | required | Streams it reaches. End each with `/` or `.`.                                                                                          |
+| `read`               | bool            | `true`   | May read.                                                                                                                              |
+| `write`              | bool            | `true`   | May append and delete.                                                                                                                 |
+| `append_bytes_per_s` | integer         | none     | Append rate for the token, with one second of burst. Enterprise. See [Append rate per token](/operate/security#append-rate-per-token). |
 
 Unknown fields in a token entry are refused. See [TLS and tokens](/operate/security).
 
@@ -72,20 +72,20 @@ Unknown fields in a token entry are refused. See [TLS and tokens](/operate/secur
 
 ## Durability and the write path
 
-| Key                          | Type    | Default                                             | What it does                                                                                                                                                                               |
-| ---------------------------- | ------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `target_copies`              | integer | 3, or the node count if fewer                       | How many nodes hold each stream. Same on every node.                                                                                                                                       |
-| `flush_delay_ms`             | integer | `0`                                                 | `0`: fsync before every ack. Above 0: write caching, the fsync follows within this many ms and durability rests on the other copies. Cluster only. See [Durability](/concepts/durability). |
-| `flush_bytes`                | integer | 8 MiB                                               | With write caching, also fsync once this many bytes are unsynced.                                                                                                                          |
-| `commit_delay_us`            | integer | `4000`                                              | Once a group commit held `commit_siblings` batches, the next waits up to this long (and no longer than the last fsync took) for more batches to share its fsync. `0`: no wait.             |
-| `commit_siblings`            | integer | `4`                                                 | See `commit_delay_us`.                                                                                                                                                                     |
-| `replicate_frames_in_flight` | integer | `4`                                                 | Replication frames a node sends a peer before waiting for an answer.                                                                                                                       |
-| `segment_size`               | integer | 1 GiB                                               | Size of each log segment file. Smaller means less RAM for the active segment and shorter pauses at each roll.                                                                              |
-| `fallocate_spares`           | bool    | unset                                               | How spare segments are reserved: `true` fallocate, `false` zero-fill. Unset: fallocate with write caching, zeros without.                                                                  |
-| `disk_reserve_bytes`         | integer | two segments                                        | The write gate refuses appends while the volume has less than this free. `0`: no gate, and a full disk stops the node.                                                                     |
-| `memory_reserve_bytes`       | integer | memory plan: a tenth of the limit; none without one | The write gate refuses appends while available memory is below this. `0`: off.                                                                                                             |
-| `inflight_bytes`             | integer | memory plan: 256 MiB                                | Request bytes held while being served, for clients (as much again for peers, and again for copies sent after an ack). Past it, a connection isn't read until there's room.                 |
-| `tail_cache_bytes`           | integer | memory plan: 64 MiB                                 | Recent batches kept in memory for subscribers.                                                                                                                                             |
+| Key                          | Type    | Default                                             | What it does                                                                                                                                                                             |
+| ---------------------------- | ------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `target_copies`              | integer | 3, or the node count if fewer                       | How many nodes hold each stream. Same on every node. Above 1: Enterprise.                                                                                                                |
+| `flush_delay_ms`             | integer | `0`                                                 | `0`: fsync before every ack. Above 0: write caching, the fsync follows within this many ms and durability rests on the other copies. Enterprise. See [Durability](/concepts/durability). |
+| `flush_bytes`                | integer | 8 MiB                                               | With write caching, also fsync once this many bytes are unsynced.                                                                                                                        |
+| `commit_delay_us`            | integer | `4000`                                              | Once a group commit held `commit_siblings` batches, the next waits up to this long (and no longer than the last fsync took) for more batches to share its fsync. `0`: no wait.           |
+| `commit_siblings`            | integer | `4`                                                 | See `commit_delay_us`.                                                                                                                                                                   |
+| `replicate_frames_in_flight` | integer | `4`                                                 | Replication frames a node sends a peer before waiting for an answer.                                                                                                                     |
+| `segment_size`               | integer | 1 GiB                                               | Size of each log segment file. Smaller means less RAM for the active segment and shorter pauses at each roll.                                                                            |
+| `fallocate_spares`           | bool    | unset                                               | How spare segments are reserved: `true` fallocate, `false` zero-fill. Unset: fallocate with write caching, zeros without.                                                                |
+| `disk_reserve_bytes`         | integer | two segments                                        | The write gate refuses appends while the volume has less than this free. `0`: no gate, and a full disk stops the node.                                                                   |
+| `memory_reserve_bytes`       | integer | memory plan: a tenth of the limit; none without one | The write gate refuses appends while available memory is below this. `0`: off.                                                                                                           |
+| `inflight_bytes`             | integer | memory plan: 256 MiB                                | Request bytes held while being served, for clients (as much again for peers, and again for copies sent after an ack). Past it, a connection isn't read until there's room.               |
+| `tail_cache_bytes`           | integer | memory plan: 64 MiB                                 | Recent batches kept in memory for subscribers.                                                                                                                                           |
 
 ## Retention
 
@@ -111,7 +111,7 @@ the longest matching class. See [Retention and stream classes](/operate/retentio
 | `retention_bytes`     | integer | none            | Keep at most this many bytes of the stream.                                                                                                                             |
 | `retention_ms`        | integer | none            | Drop the stream's batches older than this.                                                                                                                              |
 | `compacted`           | bool    | `false`         | Keep the newest event of every key. Not allowed on a class. See [Compacted streams](/concepts/compacted).                                                               |
-| `copies`              | integer | `target_copies` | Nodes that hold the stream, at least 1. Same on every node.                                                                                                             |
+| `copies`              | integer | `target_copies` | Nodes that hold the stream, at least 1. Same on every node. Above 1: Enterprise.                                                                                        |
 | `tier`                | bool    | `false`         | Keep the streams in the object store past `retention_ms`, and read them from there. Needs `retention_ms` and `object_store`; not with `retention_bytes` or `compacted`. |
 | `remote_retention_ms` | integer | none (for good) | How long the object store keeps a `tier` stream's batches, by when each was accepted. Needs `tier`.                                                                     |
 | `export`              | bool    | `false`         | Write the streams to the node's Parquet export (below). Needs `export` on the node.                                                                                     |
@@ -141,7 +141,7 @@ the longest matching class. See [Retention and stream classes](/operate/retentio
 
 ## Control plane
 
-Cluster only: `leader0-node-single` refuses `control: true`.
+In the [Enterprise edition](/editions): the open-source node refuses `control: true`.
 
 | Key                    | Type          | Default        | What it does                                                                                                                                        |
 | ---------------------- | ------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -163,18 +163,18 @@ Cluster only: `leader0-node-single` refuses `control: true`.
 [Tiered streams and the object store](/operate/retention#tiered-streams-and-the-object-store).
 None by default: nothing is put.
 
-| Key                    | Type    | Default  | What it does                                                                                                            |
-| ---------------------- | ------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `url`                  | string  | required | `s3://bucket/prefix`, or `file:///dir` for a mounted filesystem. The same on every node.                                |
-| `options`              | object  | `{}`     | The store's options by name, over the `AWS_*` environment variables. Keep credentials in the environment.               |
-| `timeout_ms`           | integer | `10000`  | How long one call to the store may take, its retries included.                                                          |
-| `interval_ms`          | integer | `5000`   | How often a node puts what's new.                                                                                       |
-| `upload_bytes_per_sec` | integer | none     | Caps the node's background uploads, after a burst of `upload_burst_bytes`. Lifted while the disk gate is closed.        |
-| `upload_burst_bytes`   | integer | 16 MiB   | What the upload cap saves up while idle and puts at once.                                                               |
-| `split_stream_bytes`   | integer | 2 MiB    | A stream that puts at least this much in one pass gets a pack of its own. `0`: never.                                   |
-| `pack_live_percent`    | integer | `50`     | A pack whose live chunks are less than this percent of it is rewritten with them alone.                                 |
-| `compact_grace_ms`     | integer | `60000`  | A pack that was rewritten is removed this long later, so a read under way still finds it.                               |
-| `takeover_ms`          | integer | 30 s     | A node whose heartbeat in the store is older than this is taken for gone; the next node puts its streams. Cluster only. |
+| Key                    | Type    | Default  | What it does                                                                                                          |
+| ---------------------- | ------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
+| `url`                  | string  | required | `s3://bucket/prefix`, or `file:///dir` for a mounted filesystem. The same on every node.                              |
+| `options`              | object  | `{}`     | The store's options by name, over the `AWS_*` environment variables. Keep credentials in the environment.             |
+| `timeout_ms`           | integer | `10000`  | How long one call to the store may take, its retries included.                                                        |
+| `interval_ms`          | integer | `5000`   | How often a node puts what's new.                                                                                     |
+| `upload_bytes_per_sec` | integer | none     | Caps the node's background uploads, after a burst of `upload_burst_bytes`. Lifted while the disk gate is closed.      |
+| `upload_burst_bytes`   | integer | 16 MiB   | What the upload cap saves up while idle and puts at once.                                                             |
+| `split_stream_bytes`   | integer | 2 MiB    | A stream that puts at least this much in one pass gets a pack of its own. `0`: never.                                 |
+| `pack_live_percent`    | integer | `50`     | A pack whose live chunks are less than this percent of it is rewritten with them alone.                               |
+| `compact_grace_ms`     | integer | `60000`  | A pack that was rewritten is removed this long later, so a read under way still finds it.                             |
+| `takeover_ms`          | integer | 30 s     | A node whose heartbeat in the store is older than this is taken for gone; the next node puts its streams. Enterprise. |
 
 ## Other keys
 

@@ -8,6 +8,9 @@ sidebar:
 Each node serves Prometheus metrics and health checks over plain HTTP on a port of its own.
 This page shows how to turn it on, which metrics to watch, and alerts to start from.
 
+Metrics about peers, repair and the control plane (`leader0_peer_up`,
+`leader0_under_replicated_batches`) only matter on a cluster, which is in the [Enterprise edition](/editions).
+
 ## Turn it on
 
 ```json
@@ -309,7 +312,7 @@ For an end-to-end check, run one of your own that appends and reads back through
 - **Startup log.** The node logs its memory plan (`memory plan: limit ... MiB; ...`) and warns
   when budgets add up to more than the cgroup limit, or when streams' own retention adds up to
   more than the node's cap can keep (half of it with the default `copy_ratio`).
-- **`leader0-node status --cluster cluster.json --node N`** prints a node's counters and the
+- **`leader0-node status --cluster cluster.json`** (a cluster adds `--node N`) prints a node's counters and the
   frontiers of its first 4,096 writer logs as JSON (`logs_total` says how many it holds).
 - **`leader0-node stored --cluster cluster.json`** prints streams and bytes per node.
 

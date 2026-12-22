@@ -13,6 +13,11 @@ choice.
 
 ## Side by side
 
+:::note[Which edition]
+The leader0 column describes a three-node cluster, which is in the [Enterprise edition](/editions). The
+open-source edition (Apache-2.0) runs on one node, with no replication or failover.
+:::
+
 |                           | WarpStream                                                                | leader0                                                              |
 | ------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | Where data lands first    | Object storage; agents need no local disks                                | Local disks on a stream's three nodes                                |

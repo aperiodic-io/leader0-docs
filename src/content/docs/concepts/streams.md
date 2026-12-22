@@ -29,7 +29,7 @@ stream before the delete is refused afterwards; a new producer starts the stream
 through any node. From a shell:
 
 ```sh
-./target/release/leader0-node streams --cluster cluster/cluster.json --prefix nasdaq.
+leader0-node streams --cluster cluster.json --prefix nasdaq.
 ```
 
 ## Owned streams

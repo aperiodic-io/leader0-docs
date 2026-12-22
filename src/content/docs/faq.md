@@ -14,14 +14,15 @@ duplicates from redundant feed handlers that every consumer has to clean up. See
 
 Consensus is for agreeing on an order. leader0 doesn't need nodes to agree on one, because each
 writer numbers its own events: `(stream, writer, epoch, seq)` is unique, and a retry is the same
-bytes. A node writes the batch to its disk and to peers at the same time, and acknowledges once 2
-of 3 nodes in different failure domains have fsynced it. Repair copies whatever a node missed. The
+bytes. One node acknowledges a batch once it has fsynced it. On a cluster ([Enterprise edition](/editions)), a node
+writes the batch to its disk and to peers at the same time, and acknowledges once 2 of 3 nodes in
+different failure domains have fsynced it. Repair copies whatever a node missed. The
 cost is that there's no single order across writers. See
 [How a cluster works without a leader](/concepts/leaderless).
 
 ## Is there Raft anywhere?
 
-Yes, but off the data path, and off by default. With `control: true` a small Raft control plane
+Only in the [Enterprise edition](/editions), off the data path, and off by default. With `control: true` a small Raft control plane
 replaces a node that has been unreachable for `replace_after_ms`, with no operator. Appends and
 reads never wait for it.
 
@@ -42,12 +43,12 @@ it, and isn't full Kafka compatibility. See [the Kafka listener](/operate/kafka-
 Rust, Go, Python, C and C++, all open source. TypeScript for Node.js and Bun builds from the repository; an npm
 package is planned. [Talk to us](https://aperiodic.io/contact) if you need another one.
 
-## What's open source, and will it stay that way?
+## What's open source?
 
-The node, clustering (replication, repair, placement, moves, the control plane), storage, the
-object store tier and archive, the wire protocol and the SDKs are Apache-2.0.
-See [License](/editions). Code released under Apache-2.0 stays usable under
-Apache-2.0: that license can't be taken back.
+One node and everything it does is Apache-2.0: storage, streams, deduplication, the object store
+tier, the export, the wire protocol and the SDKs. Clustering (replication, repair, placement, moves,
+failover, the control plane) is in the Enterprise edition. See [Editions](/editions). Code released
+under Apache-2.0 stays usable under Apache-2.0: that license can't be taken back.
 
 ## Can I send a pull request?
 
@@ -58,7 +59,7 @@ or an idea, you can also [open an issue](https://github.com/aperiodic-io/leader0
 
 ## Why does a dead node still show a latency bump?
 
-A client sends to one node at a time. When that node dies, the client waits for its request to
+This is about clusters, which are in the [Enterprise edition](/editions). A client sends to one node at a time. When that node dies, the client waits for its request to
 time out (1.5 s by default: `Client::connect_with_timeout` in Rust, `RPCTimeout` in Go) before it
 sends the same bytes to the next node. Nothing is lost or duplicated, but those requests are late.
 A lower timeout means faster failover, and more needless retries on a slow network.
@@ -68,8 +69,8 @@ A lower timeout means faster failover, and more needless retries on a slow netwo
 By default it stays on the node's disk until retention removes it (by bytes, by age, per stream or
 per class of streams). See [Retention and stream classes](/operate/retention). With an object
 store configured (S3 or a mounted filesystem), a class with `tier: true` stays readable from the
-store past its age on the nodes, and every acknowledged batch is copied to an off-site archive you
-can restore an empty cluster from. See [Backups and restore](/operate/backups).
+store past its age on the nodes, and every acknowledged batch is copied to an off-site archive the
+Enterprise edition can restore an empty cluster from. See [Backups and restore](/operate/backups).
 
 ## Can I delete a stream?
 
@@ -81,8 +82,8 @@ The Go, Python and TypeScript SDKs have both too.
 ## Is there a container image?
 
 Yes: `ghcr.io/aperiodic-io/leader0`, built from `main`. [Run a cluster](/operate/cluster)
-shows a Kubernetes StatefulSet and a systemd unit. For one node, run the same image with
-`leader0-node init --nodes 1`; there's no separate single-node image.
+shows a systemd unit, and a Kubernetes StatefulSet for the Enterprise edition. The
+[quickstart](/quickstart) runs one node from the image.
 
 ## What's with the name?
 

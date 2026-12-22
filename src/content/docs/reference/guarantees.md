@@ -9,6 +9,12 @@ This page is the contract: what leader0 promises once it acknowledges a write, w
 deliberately doesn't promise, and what isn't built. If you're comparing it with Kafka, Iggy or
 another log built on consensus, read the middle section first.
 
+:::note[One node or several]
+Guarantees that involve more than one node (copies in several failure domains, failover, repair,
+placement) are the [Enterprise edition](/editions)'s. The open-source edition runs on one node: an ack means the
+batch is fsynced there.
+:::
+
 ## What an ack guarantees
 
 **Durable on k failure domains.** An ack with `copies = k` means the batch is fsynced on `k`
@@ -118,7 +124,7 @@ settled.
   one stream from a cursor has both resume and failover.
 - **Repair follows each peer's log** from a cursor kept across restarts (a new data directory
   starts from 0). It doesn't compare Merkle ranges.
-- **At most 32 nodes** in a cluster.
+- **At most 32 nodes** in a cluster (Enterprise), and one in the open-source edition.
 - **Write-path dedup is per node.** No cluster-wide dedup decider will be built.
 
 ## How this is tested
@@ -137,12 +143,12 @@ levels:
 | **Fuzzing**                  | The decoders of frames, batches, control messages and archive files.                                                                                                                                                                                                                                                                                                            |
 
 What's public: the [public repository](https://github.com/aperiodic-io/leader0) holds the
-protocol models (`crates/models`), the property and model tests, the Kani proofs, the fuzz
-targets, the cluster's tests and its real-process scenarios (the feature files), the Jepsen
-suite (`jepsen/`), and
+one node's protocol models (`crates/models`), the property and model tests, the Kani proofs, the fuzz
+targets, its real-process scenarios (the feature files), and
 [spec/README.md](https://github.com/aperiodic-io/leader0/blob/main/spec/README.md), which says
-what each check covers and to what bound. What isn't: the deterministic simulation lives in
-leader0's private repository. spec/README.md describes it, but you can't run it yourself.
+what each check covers and to what bound. What isn't: the cluster's models and tests, the
+Jepsen suite and the deterministic simulation belong to the Enterprise edition. spec/README.md
+describes them, but you can't run them yourself.
 
 What isn't covered, by the authors' own account: Jepsen doesn't inject fsync failures, torn
 writes, bit rot or packet-level faults, and doesn't exercise the control plane's automatic

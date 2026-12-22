@@ -3,7 +3,15 @@ title: How a cluster works without a leader
 description: How appends, replication, repair, placement and failover work with no partition leader, and what that design gives up.
 sidebar:
   order: 7
+  badge:
+    text: Enterprise
+    variant: default
 ---
+
+:::note[Enterprise edition]
+This page describes a cluster, which is in the [Enterprise edition](/editions). The open-source edition runs on one
+node: writers number their own events there too, but there are no peers to copy to.
+:::
 
 This page walks through a leader0 cluster end to end: where a write goes, how nodes catch up,
 where streams live, what the optional control plane does, and what you trade away compared with a

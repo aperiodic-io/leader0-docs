@@ -1,13 +1,18 @@
 ---
-title: Testing against a real cluster
+title: Testing against a real node
 description: Run your integration tests against real leader0 nodes, kill one mid-test, and check nothing is lost. Shell, Go and Rust setups.
 sidebar:
   order: 8
 ---
 
-There's no mock of leader0 to test against, and you don't need one: a 3-node cluster starts in
-well under a second on one machine. This page shows three ways to get one into your tests, and a
+There's no mock of leader0 to test against, and you don't need one: a node starts in
+well under a second. This page shows three ways to get one into your tests, and a
 test that kills a node halfway through.
+
+:::note[Enterprise edition]
+Tests that run several nodes, and the ones here that kill one and keep writing, need the clustered
+node of the [Enterprise edition](/editions). The script below runs one open-source node by default.
+:::
 
 | Approach                                     | Needs                                  | Good for                             |
 | -------------------------------------------- | -------------------------------------- | ------------------------------------ |
@@ -27,42 +32,34 @@ its `SHA256SUMS`. Or build it once in CI and cache it:
 ```sh
 git clone https://github.com/aperiodic-io/leader0
 cd leader0
-cargo build --release -p leader0-cluster --bin leader0-node
+cargo build --release -p leader0-node --bin leader0-node
 # -> target/release/leader0-node
 ```
 
 ## The simple way: a script around your tests
 
-This script writes configs for a 3-node cluster, turns dedup on, starts the nodes, waits until
-each answers, runs whatever command you give it, then stops the nodes:
+This script writes a node's config, turns dedup on, starts the node, waits until
+it answers, runs whatever command you give it, then stops the node:
 
 ```sh
 #!/usr/bin/env bash
 set -euo pipefail
 BIN=${LEADER0_NODE:-./target/release/leader0-node}
 
-"$BIN" init --nodes 3 --dir cluster --base-port 17300 --segment-mb 64
+"$BIN" init --nodes 1 --dir node --base-port 17300 --segment-mb 64
 
-# init leaves dedup off: turn it on in every node's config
-for i in 0 1 2; do
-  jq '.dedup_window_ms = 300000' "cluster/node-$i.json" > cluster/tmp.json
-  mv cluster/tmp.json "cluster/node-$i.json"
-done
+# init leaves dedup off: turn it on
+jq '.dedup_window_ms = 300000' node/node-0.json > node/tmp.json
+mv node/tmp.json node/node-0.json
 
-pids=()
-for i in 0 1 2; do
-  "$BIN" serve --config "cluster/node-$i.json" > "cluster/node-$i.log" 2>&1 &
-  pids+=($!)
-done
-trap 'kill "${pids[@]}"' EXIT
+"$BIN" serve --config node/node-0.json > node/node-0.log 2>&1 &
+trap "kill $!" EXIT
 
-# wait until every node answers
-for i in 0 1 2; do
-  until "$BIN" status --cluster cluster/cluster.json --node "$i" > /dev/null 2>&1; do sleep 0.2; done
-done
+# wait until the node answers
+until "$BIN" status --cluster node/cluster.json > /dev/null 2>&1; do sleep 0.2; done
 
-export LEADER0_NODES=$(jq -r '.nodes | join(",")' cluster/cluster.json)
-export LEADER0_TOKEN=$(jq -r .token cluster/cluster.json)
+export LEADER0_NODES=$(jq -r '.nodes | join(",")' node/cluster.json)
+export LEADER0_TOKEN=$(jq -r .token node/cluster.json)
 "$@"
 ```
 
@@ -71,11 +68,11 @@ export LEADER0_TOKEN=$(jq -r .token cluster/cluster.json)
 ./with-leader0.sh cargo test
 ```
 
-Nodes listen on ports 17300 to 17302 here (`--base-port`). `--segment-mb 64` keeps disk use
+The node listens on port 17300 here (`--base-port`). `--segment-mb 64` keeps disk use
 small: the default preallocates 1 GiB segments. Your tests read `LEADER0_NODES` (a comma-separated
-list) and `LEADER0_TOKEN`; those two names are just this script's convention.
+list, one address here) and `LEADER0_TOKEN`; those two names are just this script's convention.
 
-## Go: start nodes from your tests
+## Go: start nodes from your tests (Enterprise)
 
 When a test needs to kill and restart nodes, start them from the test itself. This helper runs
 `leader0-node init`, turns dedup on and starts each node, and skips the test when `LEADER0_NODE`
@@ -223,7 +220,8 @@ node back; it repairs the batches it missed from its peers.
 
 ## Rust: the testkit feature
 
-The Rust SDK can start a cluster in Docker for you. Turn on the `testkit` feature for tests:
+The Rust SDK can start nodes in Docker for you: one with `Options::nodes(1)`, or a cluster
+(Enterprise). Turn on the `testkit` feature for tests:
 
 ```toml
 [dev-dependencies]
@@ -303,9 +301,9 @@ Requirements:
 - If your tests run inside a container on a docker network, set
   `LEADER0_TESTKIT_NETWORK=<network>`. The nodes join it and are reached by name.
 - The nodes run the image named in `testkit::IMAGE`, `ghcr.io/aperiodic-io/leader0:0.9.0`: the
-  release's Core image, the node build this client version was tested with. The tag is the
+  release's image, the node build this client version was tested with. The tag is the
   client's version, so updating the client can pull a new image. Set `LEADER0_TESTKIT_IMAGE` to
-  use another image, such as one you built; it needs `sh` and `leader0-node` on its `PATH`.
+  use another image, such as the Enterprise edition's for more than one node; it needs `sh` and `leader0-node` on its `PATH`.
 
 :::note
 If you can't pull the node image, use the script or the Go approach: they only need the binary.

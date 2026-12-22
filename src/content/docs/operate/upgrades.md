@@ -5,6 +5,10 @@ sidebar:
   order: 6
 ---
 
+To upgrade one open-source node, stop it, replace the binary and start it: it's down while it
+restarts, and clients retry until it's back. The rest of this page is mostly about clusters, which
+are in the [Enterprise edition](/editions).
+
 You upgrade a cluster one node at a time while it keeps serving. Rolling back is the same
 steps with the older binary, with a few exceptions this page lists. Images are
 published per release (`:<version>`, `:<major.minor>` and `:latest`); "release" here means the
@@ -136,17 +140,22 @@ check:
 
 0.9.0 is the first public release. These changes are on `main`, listed in the repository's
 [CHANGELOG.md](https://github.com/aperiodic-io/leader0/blob/main/CHANGELOG.md) as unreleased, and
-two of them break anything that uses the old names:
+the first four can break what you run today:
 
-- **`leader0-node-community` is now `leader0-node-single`.** Change what builds or runs it by
+- **Clustering left the public repository.** Replication, repair, placement, failover, the control
+  plane and archive takeover are in the [Enterprise edition](/editions). The node in the public repository runs
+  one node and refuses a cluster's config by name (`peers`, `target_copies` above 1, `control`,
+  write caching). If you run a 0.9.0 cluster, don't replace its nodes with a later open-source
+  build: [talk to us](https://aperiodic.io/contact) first.
+- **`leader0-node-community` is now `leader0-node`**, the only node binary in the image and the
+  tarballs. Change what builds or runs it by
   name: `cargo build --bin`, the release tarballs and a `LEADER0_NODE_BIN` variable. Its
   `--version` prints the new name.
 - **The Community image `ghcr.io/aperiodic-io/leader0-community` is no longer published.** Its
   0.9.0 tags remain. Run one node from `ghcr.io/aperiodic-io/leader0` with a one-node config
   (`leader0-node init --nodes 1`); see [Run a cluster](/operate/cluster#the-container-image).
-- **`leader0-node demo` waits for fewer copies on a small cluster**: two, or the number of
-  nodes if that is fewer, unless `--copies` says otherwise. On one node it no longer has its
-  appends refused.
+- **`leader0-node demo` is gone.** Write with an [SDK](/quickstart). `serve --runtime multi-thread`
+  is now `serve --threads N`.
 - **The Delta export reads more of what other tools write, and refuses by name what it can't
   apply.** A table that has UUID or multi-part checkpoints the node needs, `delta.appendOnly`,
   table features, deletion vectors, Delta actions or fields it doesn't know, or a key given

@@ -222,8 +222,8 @@ already holds is answered as a duplicate, so a producer whose ack was lost isn't
 stored". When a stream's nodes change, a node follows every peer once more before the change settles, and
 takes an owned stream's copies from a majority of the nodes of each list it went by.
 
-The single-node `leader0-node-single` serves owned streams too, with the same fencing but no
-failover.
+One open-source node serves owned streams with the same fencing. Failover to another node is in
+the [Enterprise edition](/editions).
 
 ## TLS
 

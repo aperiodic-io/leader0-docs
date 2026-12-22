@@ -5,8 +5,8 @@ description: Build a tick-capture pipeline with leader0, covering feed handlers,
 
 To capture exchange market data with leader0, run two feed handlers on the same feed and have each
 append the venue's raw messages to one stream per channel and symbol, with the exchange's id as the
-dedup id and the exchange's timestamp as the event time. leader0 acknowledges each batch once two
-of three nodes have fsynced it (by default), and with dedup on it stores each message once, however
+dedup id and the exchange's timestamp as the event time. leader0 acknowledges each batch once it
+is fsynced (on two of three nodes in a cluster, which is in the [Enterprise edition](/editions)), and with dedup on it stores each message once, however
 many handlers sent it. Live strategies tail the streams,
 an archiver or the built-in Parquet export feeds research, and older data moves to S3 by stream
 class. This page walks through each piece.
@@ -100,7 +100,7 @@ object store, and alert on `leader0_archive_lag_seconds`. Appends never wait for
 | A backtest               | A `Consumer` from a start time; see [Replay market data](/use-cases/replay-market-data-for-backtesting) |
 | Latest instrument data   | `latest` on the compacted stream                                                                        |
 
-If you'd rather not run an archiver, the clustered node can export chosen streams to a Delta Lake
+If you'd rather not run an archiver, the node can export chosen streams to a Delta Lake
 or Iceberg table of Parquet files in your object store, partitioned by stream and day. Each row carries the event's
 stream, writer, sequence, event time, accept time, dedup id and payload, and DuckDB, Spark, Trino
 and DataFusion read the table without a leader0 decoder. Its configuration is in
@@ -110,7 +110,7 @@ and DataFusion read the table without a leader0 decoder. Its configuration is in
 
 The public benchmark is close to this pipeline: the busiest 18 minutes of a Binance USDⓈ-M futures
 day (50 symbols; trades, book tickers and depth updates), 38k msg/s on average with 84k msg/s peaks,
-to two subscribers. A three-node leader0 cluster on two cores per node delivered every message in
+to two subscribers. A three-node leader0 cluster ([Enterprise edition](/editions)) on two cores per node delivered every message in
 order at 9.75 ms p99, using 2.78 cores and 0.7 GiB of broker memory across the three nodes, with
 fsync within 100 ms of the ack. One host, not dedicated machines: see the
 [benchmark repository](https://github.com/aperiodic-io/market-message-broker-benchmarks#real-time-load)

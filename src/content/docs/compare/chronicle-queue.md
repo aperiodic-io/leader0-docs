@@ -5,23 +5,28 @@ description: Chronicle Queue vs leader0 for storing and replaying tick data, on 
 
 Chronicle Queue is a Java library that persists messages to memory-mapped files on one machine,
 with no broker, and readers on that machine get them in under a microsecond by its own account.
-Copying a queue to other hosts is an Enterprise feature. leader0 is a networked broker that stores
-every event on three nodes, open source, with readers anywhere on the network. Pick Chronicle Queue
+Copying a queue to other hosts is an Enterprise feature. leader0 is a networked broker with readers
+anywhere on the network; storing every event on three nodes is in its Enterprise edition too. Pick Chronicle Queue
 when writer and readers share a host and the JVM, and latency is the priority. Pick leader0 when
-the record has to survive a dead machine and readers on other hosts need it.
+readers on other hosts need the record, or, with Enterprise, when it has to survive a dead machine.
 
 ## Side by side
 
-|                           | Chronicle Queue                                                                              | leader0                                                    |
-| ------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Shape                     | A library in your process; data in memory-mapped files                                       | A broker; clients connect over TCP                         |
-| Where readers run         | The same host, or a host the queue is replicated to                                          | Anywhere that reaches the nodes                            |
-| Copies                    | One host in open source; TCP/IP replication to other hosts in Enterprise                     | Three nodes, fsync on 2 before the ack, in open source     |
-| Network file systems      | Not supported; replication is the supported multi-host option                                | Not needed                                                 |
-| Retention                 | Files roll by cycle (hourly, daily and others) and are kept forever by default               | Per-stream byte and age limits, tiering to an object store |
-| Duplicates from A/B feeds | Not built in; your application drops them                                                    | Dropped at ingest by dedup id, within a window             |
-| Clients                   | Java; a C++ version is available from Chronicle                                              | Rust, Go, Python, C, C++ and TypeScript                    |
-| Licence                   | Apache-2.0; Enterprise (commercial) adds replication, encryption, timezone rollover and more | Apache-2.0, replication included                           |
+:::note[Which edition]
+The leader0 column describes a three-node cluster, which is in the [Enterprise edition](/editions). The
+open-source edition (Apache-2.0) runs on one node, with no replication or failover.
+:::
+
+|                           | Chronicle Queue                                                                              | leader0                                                                        |
+| ------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Shape                     | A library in your process; data in memory-mapped files                                       | A broker; clients connect over TCP                                             |
+| Where readers run         | The same host, or a host the queue is replicated to                                          | Anywhere that reaches the nodes                                                |
+| Copies                    | One host in open source; TCP/IP replication to other hosts in Enterprise                     | One node in open source; three nodes, fsync on 2 before the ack, in Enterprise |
+| Network file systems      | Not supported; replication is the supported multi-host option                                | Not needed                                                                     |
+| Retention                 | Files roll by cycle (hourly, daily and others) and are kept forever by default               | Per-stream byte and age limits, tiering to an object store                     |
+| Duplicates from A/B feeds | Not built in; your application drops them                                                    | Dropped at ingest by dedup id, within a window                                 |
+| Clients                   | Java; a C++ version is available from Chronicle                                              | Rust, Go, Python, C, C++ and TypeScript                                        |
+| Licence                   | Apache-2.0; Enterprise (commercial) adds replication, encryption, timezone rollover and more | Apache-2.0 for one node; Enterprise (commercial) adds clustering               |
 
 ## One host versus three
 
@@ -32,7 +37,7 @@ machine. Chronicle doesn't support network file systems; the supported way to ge
 another host is Queue Enterprise's replication, which copies every message from a source queue to
 one or more sinks over TCP/IP, in the same order on each.
 
-leader0 pays a network round trip and, by default, two fsyncs for each ack, so its latency is in milliseconds.
+A leader0 cluster (Enterprise) pays a network round trip and, by default, two fsyncs for each ack, so its latency is in milliseconds.
 In return, an acknowledged event is already on two machines in different failure domains, and a
 reader can resume from its cursor on any node. See [What an ack means](/concepts/durability).
 
@@ -62,7 +67,7 @@ Chronicle Queue Enterprise, the commercially supported edition.
 
 ### Can leader0 match Chronicle Queue's latency?
 
-No. leader0 waits for two nodes' disks before the ack, and its p99 is in milliseconds. In the
+No. A leader0 cluster waits for two nodes' disks before the ack, and its p99 is in milliseconds. In the
 public benchmark it delivered at a p99 of 9.75 ms under a real-time market-data load, with fsync
 within 100 ms of the ack; see the
 [benchmark repository](https://github.com/aperiodic-io/market-message-broker-benchmarks).

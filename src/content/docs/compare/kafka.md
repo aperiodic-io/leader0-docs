@@ -11,6 +11,11 @@ Redpanda is the better choice, the page says so.
 
 ## The one-table version
 
+:::note[Which edition]
+The leader0 column describes a three-node cluster, which is in the [Enterprise edition](/editions). The
+open-source edition (Apache-2.0) runs on one node, with no replication or failover.
+:::
+
 |                               | Kafka / Redpanda                                                                                                              | leader0                                                      |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | Unit of order                 | A partition. Every write to it goes through its leader                                                                        | A writer's log. Each writer numbers its own events           |

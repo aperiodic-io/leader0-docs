@@ -12,6 +12,11 @@ better choice.
 
 ## Side by side
 
+:::note[Which edition]
+The leader0 column describes a three-node cluster, which is in the [Enterprise edition](/editions). The
+open-source edition (Apache-2.0) runs on one node, with no replication or failover.
+:::
+
 |                    | Apache Pulsar                                                                                     | leader0                                                                                       |
 | ------------------ | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Processes          | Brokers, BookKeeper bookies, a metadata store (Oxia, ZooKeeper or another backend)                | One node binary; an optional Raft control plane inside it (off by default), off the data path |

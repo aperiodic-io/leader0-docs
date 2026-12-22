@@ -53,7 +53,7 @@ export default defineConfig({
         starlightLlmsTxt({
           projectName: 'leader0',
           description:
-            'leader0 is a durable, leaderless message broker for market data, written in Rust (Apache-2.0). Any node accepts any write; an append is acknowledged once 2 of 3 nodes hold it; duplicates from redundant feed handlers are dropped at ingest; a reader’s cursor is valid on every node.',
+            'leader0 is a durable, leaderless message broker for market data, written in Rust. The open-source edition (Apache-2.0) runs on one node: an append is acknowledged once it is fsynced, duplicates from redundant feed handlers are dropped at ingest, and readers resume from a cursor. Clustering is in the Enterprise edition: any node accepts any write, an append is acknowledged once 2 of 3 nodes hold it, and a cursor is valid on every node.',
           details: AGENT_GUIDANCE(),
           promote: ['index', 'quickstart', 'concepts/**'],
           demote: ['reference/**'],
@@ -126,14 +126,14 @@ function AGENT_GUIDANCE() {
   return [
     '## Agent guidance',
     '',
-    '- There is no hosted service: leader0 runs as your own cluster. For local development build `leader0-node` from source (`cargo build --release -p leader0-cluster --bin leader0-node`) and run `leader0-node init --nodes 3 --dir ./cluster`, then `serve` each node (see https://aperiodic-io.github.io/leader0-docs/quickstart/).',
+    '- There is no hosted service: you run leader0 yourself. The open-source edition runs one node and refuses more; replication, failover and scaling across nodes need the Enterprise edition. For local development run the image `ghcr.io/aperiodic-io/leader0:0.9.0` with `init --nodes 1 --dir /data/node`, then `serve --config /data/node/node-0.json` (see https://aperiodic-io.github.io/leader0-docs/quickstart/).',
     '- The SDKs are Rust (`cargo add leader0-client@0.9`), Go (`go get github.com/aperiodic-io/leader0/clients/go@v0.9.0`), Python 3.10+ (`pip install leader0-client`, imported as `leader0_client`), and C and C++ (source tarballs on the GitHub release). TypeScript for Node.js and Bun builds from `clients/typescript` and is not on npm yet. leader0 has no HTTP API: clients speak its own protocol.',
     '- Deduplication by dedup id is off until every node sets `dedup_window_ms` (300000, five minutes, on raw market data). Exact retries of a batch are stored once either way.',
     '- Every event needs a time (u64 microseconds), a dedup id (bytes) and a payload. Use a stable id from the source (an exchange trade id), not a random one, or deduplication cannot work.',
     '- A producer name is one producer at a time. Two running producers must use two writer names; never reuse a writer name and epoch by hand.',
     '- `send` only buffers. Call `flush`/`sync` (Rust) or `Flush`/`Sync` (Go) and check the error: an event is durable only after `sync` returns Ok.',
     '- Order is exact per writer. Across writers there is no total order: readers get writers interleaved in the order the node they read stored them.',
-    '- To resume after a restart use a consumer group (`Start::Committed`) and call `commit`, or save a `Cursor` yourself. A cursor works on every node.',
+    '- To resume after a restart use a consumer group (`Start::Committed`) and call `commit`, or save a `Cursor` yourself. A cursor survives a restart and, on a cluster, works on every node.',
     '- A batch holds at most 4,096 events or 1 MiB.',
   ].join('\n');
 }

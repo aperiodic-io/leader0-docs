@@ -81,14 +81,15 @@ Error: scoped tokens need a peers' token (peer_token): the unscoped token would 
 
 ### Append rate per token
 
+This limit is applied by the [Enterprise edition](/editions). The open-source node doesn't apply it.
+
 `append_bytes_per_s` caps a token's appends, with up to one second's worth of burst. An append
 over the rate waits; one that would wait more than half a second is refused with the answer
 the SDK already retries, so nothing is lost and the writer slows down. Reads, the unscoped
 token and peers are never limited.
 
-On `leader0-node` the rate is counted once for the whole cluster, by one node chosen per
-token. If that node goes down, a new count starts, which grants one extra burst. The single-node
-binary doesn't apply the limit.
+The rate is counted once for the whole cluster, by one node chosen per
+token. If that node goes down, a new count starts, which grants one extra burst.
 
 `/metrics` shows each token's traffic and waits under its prefixes, never the token itself:
 `leader0_token_appends_total`, `leader0_token_append_bytes_total`,
@@ -99,7 +100,7 @@ labelled with them joined by commas; the unscoped token is `token="*"`).
 
 ### Changing tokens
 
-Static tokens in the config file, scoped ones included, work on both binaries. Adding or
+Static tokens in the config file, scoped ones included, work in both editions. Adding or
 revoking one is a config change and a restart.
 
 ## TLS

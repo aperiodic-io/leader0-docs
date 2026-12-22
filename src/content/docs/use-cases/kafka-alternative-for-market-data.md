@@ -24,6 +24,9 @@ including the cases where leader0 is the wrong answer.
 
 ## Where Kafka hurts with market data
 
+Failover and replication across nodes, compared here, are in leader0's [Enterprise edition](/editions). The
+open-source edition runs on one node.
+
 You choose a partition count up front, and producers send each write to the partition's leader,
 so a symbol having a big day lands on one broker. Adding partitions later doesn't move existing
 data and can change which partition a key hashes to. leader0 has no partitions: you make a
@@ -56,7 +59,7 @@ replication factor 3, `min.insync.replicas=2` and `acks=all`.
 | Peak broker memory (RSS), real-time load | 2.9 GiB       | 0.7 GiB       |
 | Delivered                                | all, in order | all, in order |
 
-leader0 ran with write caching (fsync within 100 ms of the ack), close to Kafka's default of no
+leader0 on three nodes is the Enterprise edition. It ran with write caching (fsync within 100 ms of the ack), close to Kafka's default of no
 fsync before the ack. With leader0's default, `flush_delay_ms: 0`, expect higher latency. In the
 JSON sweep at the recorded rate, Kafka with `acks=leader` (weaker durability) reached 18.8 ms p99,
 against leader0's 4.3 ms. It's one machine, not dedicated hosts.
@@ -109,7 +112,7 @@ Redpanda (19.5 ms) and Kafka (34.2 ms).
 
 ### Can I try leader0 next to Kafka?
 
-Yes. The [quickstart](/quickstart) runs a three-node cluster on one machine in about ten
+Yes. The [quickstart](/quickstart) runs one leader0 node on your machine in about ten
 minutes. Point a second feed handler at it and compare.
 
 ## Sources

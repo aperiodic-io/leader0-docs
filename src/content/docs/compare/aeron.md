@@ -12,6 +12,11 @@ If you need one total order (a matching engine, a sequencer), that's Aeron Clust
 
 ## Side by side
 
+:::note[Which edition]
+The leader0 column describes a three-node cluster, which is in the [Enterprise edition](/editions). The
+open-source edition (Apache-2.0) runs on one node, with no replication or failover.
+:::
+
 |                           | Aeron (with Archive and Cluster)                                                             | leader0                                                            |
 | ------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | What it is                | A transport; Archive and Cluster are modules on top                                          | A replicated broker: storage, replication and reads in one binary  |
@@ -24,7 +29,7 @@ If you need one total order (a matching engine, a sequencer), that's Aeron Clust
 | Replay to a late joiner   | Replay a recording, then merge with the live stream                                          | Read from any cursor or time, then keep tailing                    |
 | Duplicates from A/B feeds | Not built in; your application drops them                                                    | Dropped at ingest by dedup id, within a window                     |
 | Clients                   | Java, C, C++ in the repository; .NET separately                                              | Rust, Go, Python, C, C++ and TypeScript                            |
-| Licence                   | Apache-2.0; Aeron Premium (commercial) adds features such as DPDK kernel bypass              | Apache-2.0                                                         |
+| Licence                   | Apache-2.0; Aeron Premium (commercial) adds features such as DPDK kernel bypass              | Apache-2.0 for one node; Enterprise (commercial) adds clustering   |
 
 ## Archive: recording on one host
 

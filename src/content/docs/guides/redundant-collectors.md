@@ -34,8 +34,8 @@ delivers both. Add this to every node's config:
 { "dedup_window_ms": 300000 }
 ```
 
-Restart the nodes one at a time, waiting for each to come back. With 2 of 3 up, appends are
-still acknowledged. Set the same value on every node: each node decides for the batches it
+Restart the node. On a cluster (Enterprise), restart the nodes one at a time, waiting for each to
+come back: with 2 of 3 up, appends are still acknowledged. Set the same value on every node: each node decides for the batches it
 accepts, so a node without a window lets copies through.
 
 ## 2. Pick a dedup id
@@ -58,7 +58,7 @@ ones are hashed.
 
 A complete Go program. The `main` function stands in for the exchange: handler A dies after
 trade 1,200 and handler B connected late, missing the first 300. The archiver still gets all
-2,000 trades, once each. Against a 3-node cluster with dedup on, it prints
+2,000 trades, once each. With dedup on, it prints
 `2000 distinct trades, 2000 delivered`.
 
 ```go

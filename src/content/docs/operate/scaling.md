@@ -3,7 +3,14 @@ title: Add, remove and replace nodes
 description: Change a running cluster's node list with leader0-node place, watch streams hand off, and let the control plane replace a dead node.
 sidebar:
   order: 3
+  badge:
+    text: Enterprise
+    variant: default
 ---
+
+:::note[Enterprise edition]
+Clusters are in the [Enterprise edition](/editions). The open-source edition runs on one node and refuses `place`.
+:::
 
 You change which nodes are in a cluster by giving every node a new list with
 `leader0-node place`. Streams then move by themselves: onto the nodes the list adds, off the

@@ -42,7 +42,7 @@ There's also an **event-time read**: sorted by `(event_time, writer, epoch, seq)
 holding the same events returns the same order. The CLI's `read` uses it:
 
 ```sh
-./target/release/leader0-node read --cluster cluster/cluster.json --stream market --limit 10
+leader0-node read --cluster cluster.json --stream market --limit 10
 ```
 
 It's a snapshot of what one node holds, good for inspection and replays of settled data. It scans

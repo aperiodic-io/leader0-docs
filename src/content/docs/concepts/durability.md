@@ -9,6 +9,11 @@ This page explains exactly what has happened to your batch when the SDK says it'
 and the one setting that weakens that promise for speed (write caching). Read it before you
 decide how much to trust an ack in production.
 
+:::note[One node or several]
+On the open-source edition's one node, an ack means the batch is fsynced on that node. The copies on
+other nodes described here, and write caching, are in the [Enterprise edition](/editions).
+:::
+
 ## The write path
 
 1. **The producer sends a batch to one node.** Any node takes any write. The SDK sends a stream's
@@ -57,17 +62,8 @@ Every ack carries a small receipt:
 | `crc`    | A checksum naming the batch the node stored                                                                                                                                                                                                        |
 
 The SDK's producer reads this for you: `sync` returns once every batch so far is acknowledged at
-the copies it asked for. You can see receipts directly with the demo command:
-
-```sh
-./target/release/leader0-node demo --cluster cluster/cluster.json --count 3
-```
-
-```text
-seq 0 -> node 0 copies 2 nodes 0b11
-```
-
-That's "acked by node 0, 2 copies, on nodes 0 and 1".
+the copies it asked for. A receipt with `copies` 2 and `nodes` `0b11` means two copies, on nodes 0
+and 1. One node answers `copies` 1 and `nodes` `0b1`.
 
 ## When an append doesn't get an ack
 
@@ -78,6 +74,8 @@ after all is recognized as a duplicate and not stored twice. See
 [Handling append failures](/guides/append-failures) for the three ways a batch can fail.
 
 ## Write caching: faster acks, weaker promise
+
+Write caching is in the [Enterprise edition](/editions), because it rests on copies on other nodes.
 
 By default (`flush_delay_ms: 0`) a node fsyncs before it counts its copy. That's the promise
 above: **acknowledged means fsynced on two nodes in different failure domains.**
@@ -101,12 +99,12 @@ Under write caching a node also syncs before it vouches for what it holds. When 
 handing a stream off asks a peer which batches it lacks, the peer fsyncs before it answers, so
 the hand-off never gives up its own copy on the word of data a power cut could still take back.
 
-The one-node binary (`leader0-node-single`) refuses write caching: with a single copy, a power
+The open-source node refuses write caching: with a single copy, a power
 cut would lose what it acknowledged.
 :::
 
 The public [benchmarks](https://github.com/aperiodic-io/market-message-broker-benchmarks) ran
-leader0 with write caching on, fsync within 100 ms, which is the setting to compare against
+leader0 on three nodes (Enterprise) with write caching on, fsync within 100 ms, which is the setting to compare against
 other brokers' write caching or default (non-fsync) modes. If you need "fsynced on two disks
 before ack", leave `flush_delay_ms` at 0 and expect higher latency.
 

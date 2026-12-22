@@ -16,6 +16,11 @@ deduplication by message id. That makes it the natural comparison for redundant 
 
 ## What's different
 
+:::note[Which edition]
+The leader0 column describes a three-node cluster, which is in the [Enterprise edition](/editions). The
+open-source edition (Apache-2.0) runs on one node, with no replication or failover.
+:::
+
 |                               | NATS JetStream                                                                                                     | leader0                                |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
 | Write path                    | Each stream has a Raft leader                                                                                      | Any node takes any write               |

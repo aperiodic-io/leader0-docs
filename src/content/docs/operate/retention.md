@@ -204,7 +204,7 @@ node's memory goes to, and how to bound it, is under
 
 Give the nodes an object store, and every stream's batches go there as the nodes take them, a
 pack of many streams per pass. That's the off-site archive that
-[`leader0-node restore`](/operate/backups#the-off-site-archive) rebuilds an empty cluster
+[`leader0-node restore`](/operate/backups#the-off-site-archive) (Enterprise) rebuilds an empty cluster
 from. Mark a class `tier: true`, and its streams also stay readable from the store after they
 leave the nodes' disks.
 
@@ -224,16 +224,16 @@ leave the nodes' disks.
 Here the nodes keep a day of `nasdaq/*` on disk and the store keeps a year. A read from
 further back than a node holds is served from the store, by any node, byte for byte.
 
-| Key                                 | Default | What it does                                                                                         |
-| ----------------------------------- | ------- | ---------------------------------------------------------------------------------------------------- |
-| `object_store.url`                  | none    | `s3://bucket/prefix`, or `file:///dir` for a mounted filesystem. The same store on every node.       |
-| `object_store.options`              | `{}`    | The store's options (region, endpoint, ...). Credentials go in the environment (`AWS_*`) or a file.  |
-| `object_store.interval_ms`          | `5000`  | How often a node puts what's new. With the upload time, how far behind the archive can be.           |
-| `object_store.timeout_ms`           | `10000` | How long one call to the store may take, retries included.                                           |
-| `object_store.upload_bytes_per_sec` | none    | Caps the node's background uploads, so a backlog doesn't take the disk and network from ingest.      |
-| `object_store.takeover_ms`          | 30 s    | One of each stream's nodes puts it. A node silent this long is taken for gone and the next one does. |
-| `streams.*.tier`                    | `false` | Keep the class's streams in the store past `retention_ms`, and read them back from there.            |
-| `streams.*.remote_retention_ms`     | none    | How long the store keeps a tiered class's batches. None: for good. Needs `tier`.                     |
+| Key                                 | Default | What it does                                                                                                     |
+| ----------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `object_store.url`                  | none    | `s3://bucket/prefix`, or `file:///dir` for a mounted filesystem. The same store on every node.                   |
+| `object_store.options`              | `{}`    | The store's options (region, endpoint, ...). Credentials go in the environment (`AWS_*`) or a file.              |
+| `object_store.interval_ms`          | `5000`  | How often a node puts what's new. With the upload time, how far behind the archive can be.                       |
+| `object_store.timeout_ms`           | `10000` | How long one call to the store may take, retries included.                                                       |
+| `object_store.upload_bytes_per_sec` | none    | Caps the node's background uploads, so a backlog doesn't take the disk and network from ingest.                  |
+| `object_store.takeover_ms`          | 30 s    | One of each stream's nodes puts it. A node silent this long is taken for gone and the next one does. Enterprise. |
+| `streams.*.tier`                    | `false` | Keep the class's streams in the store past `retention_ms`, and read them back from there.                        |
+| `streams.*.remote_retention_ms`     | none    | How long the store keeps a tiered class's batches. None: for good. Needs `tier`.                                 |
 
 The rules, which the node checks at startup:
 
@@ -248,8 +248,8 @@ The rules, which the node checks at startup:
 `leader0_archive_lag_seconds{destination}` says how far behind the store is; alert when it
 grows. Appends never wait for the store.
 
-Tiered streams, the archive and its takeover work on one node or a cluster. The single-node
-binary, `leader0-node-single`, refuses `takeover_ms`.
+Tiered streams and the archive work on one node or a cluster. The archive's takeover, and
+rebuilding from it, are in the [Enterprise edition](/editions): the open-source node refuses `takeover_ms`.
 
 ## Export to Parquet, Delta and Iceberg
 
@@ -302,7 +302,7 @@ dedup key, and `"hash": 16` uses one of 16 buckets instead of the value. `column
 "price", "from": { "json": "/p" }, "type": "double" }`. A name is `a-z`, digits and `_`, not
 starting with a digit, and not one of the envelope's or the partitions' (`topic`, `dt`, `hr`).
 
-On a cluster, `export` needs an `object_store`: each stream's archiver exports it, and another
+On a cluster (Enterprise), `export` needs an `object_store`: each stream's archiver exports it, and another
 node takes over if that node dies, so each event is exported once. Unknown keys under `export`
 are refused (unlike the node's own).
 

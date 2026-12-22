@@ -12,6 +12,11 @@ specific to Redpanda.
 
 ## Side by side
 
+:::note[Which edition]
+The leader0 column describes a three-node cluster, which is in the [Enterprise edition](/editions). The
+open-source edition (Apache-2.0) runs on one node, with no replication or failover.
+:::
+
 |                           | Redpanda                                                                                               | leader0                                                                    |
 | ------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | Write path                | Every partition is a Raft group with one elected leader                                                | Any of a stream's nodes accepts the write                                  |
@@ -19,7 +24,7 @@ specific to Redpanda.
 | What the ack means        | Production mode: fsynced on a majority of replicas. Write caching: received on a majority, fsync later | Default: fsynced on 2 of 3 nodes. Write caching: written on 2, fsync later |
 | Memory                    | Allocated up front, partitioned and pinned to cores                                                    | Budgets sized from the memory limit at startup; idle streams leave RAM     |
 | Object storage            | Tiered Storage, an Enterprise feature                                                                  | Tiered streams, off-site archive and Parquet export, all Apache-2.0        |
-| Licence                   | Redpanda Community Edition License; free up to 50 cores per organization                               | Apache-2.0                                                                 |
+| Licence                   | Redpanda Community Edition License; free up to 50 cores per organization                               | Apache-2.0 for one node; Enterprise (commercial) adds clustering           |
 | Protocol and clients      | Kafka API, so every Kafka client                                                                       | Its own protocol; Rust, Go, Python, C, C++ and TypeScript clients          |
 | Duplicates from A/B feeds | Both copies stored (the idempotent producer covers one producer's retries)                             | Dropped at ingest by dedup id, within a window                             |
 | Managed service           | Redpanda Cloud                                                                                         | None; you run it                                                           |
@@ -76,7 +81,7 @@ dedicated hosts.
 - You want a managed service, or a vendor's support contract, today.
 - You want Kafka-compatible tooling around the broker: Redpanda Console, Redpanda Connect.
 - Your cluster fits in the Community Edition's 50 cores and you don't need Tiered Storage, or you
-  were going to buy Enterprise anyway.
+  were going to buy Enterprise anyway. A leader0 cluster needs leader0's Enterprise edition.
 
 ## FAQ
 
@@ -88,13 +93,13 @@ listener for evaluation, off by default and not a production path; see
 
 ### Does leader0 have Redpanda's write caching?
 
-Yes, under another name: set `flush_delay_ms` above 0, and the ack comes once 2 nodes have written
+Yes, in the [Enterprise edition](/editions) and under another name: set `flush_delay_ms` above 0, and the ack comes once 2 nodes have written
 the batch, with the fsync at most that many milliseconds later. The default, 0, fsyncs before the ack.
 
 ### Can I keep history in S3 with both?
 
 Yes. Redpanda's Tiered Storage needs an Enterprise licence. leader0's tiered streams, off-site
-archive and Delta Lake and Iceberg export are part of the Apache-2.0 code; see
+archive and Delta Lake and Iceberg export are part of the Apache-2.0 code, for one node; see
 [Tiered streams and the object store](/operate/retention#tiered-streams-and-the-object-store).
 
 ## Sources

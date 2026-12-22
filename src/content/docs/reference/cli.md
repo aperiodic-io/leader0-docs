@@ -1,19 +1,67 @@
 ---
 title: CLI
-description: Every subcommand of leader0-node and leader0-node-single, and the leader0-kafka invocation, with its flags, defaults and an example.
+description: Every subcommand of leader0-node, open source and Enterprise, and the leader0-kafka invocation, with its flags, defaults and an example.
 sidebar:
   order: 1
 ---
 
-Both binaries are a node and its admin CLI in one. `leader0-node` runs a cluster;
-`leader0-node-single` runs one node. A third, `leader0-kafka`, is [the Kafka listener](/operate/kafka-listener). Commands that talk to a running cluster take
+`leader0-node` is a node and its admin CLI in one. The open-source edition's runs one node; the
+[Enterprise edition](/editions)'s runs a cluster and has more commands. A second binary, `leader0-kafka`, is [the Kafka listener](/operate/kafka-listener). Commands that talk to a running node take
 `--cluster <cluster.json>` (the client file `init` writes); commands that work on a node's
 data directory take `--config <node.json>`. `--help` on any subcommand prints the same.
 
 Logs go to stderr; set the level with `RUST_LOG` (default `info`). The container image
 (`ghcr.io/aperiodic-io/leader0`) has the binary at `/usr/local/bin/leader0-node`.
 
-## leader0-node
+## leader0-node (open source)
+
+Every command talks to the one node, so there's no `--node`.
+
+| Command   | What it does                                                      |
+| --------- | ----------------------------------------------------------------- |
+| `serve`   | Run the node.                                                     |
+| `init`    | Write `node-0.json` and `cluster.json`.                           |
+| `status`  | Print the node's status.                                          |
+| `streams` | List streams with a prefix.                                       |
+| `stored`  | Streams and bytes for a prefix.                                   |
+| `read`    | Read a stream in event-time order.                                |
+| `scrub`   | Reread every batch from disk (reports damage; can't restore it).  |
+| `backup`  | Back up the stopped node to one file.                             |
+| `restore` | Restore the node from a backup file into an empty data directory. |
+
+`restore` reads the whole file before it writes anything. Killed partway, the node refuses to
+start until `restore` is run again.
+
+| Command   | Flags (defaults)                                                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `serve`   | `--config <path>` (required), `--threads <n>` (default: one thread)                                                                                           |
+| `init`    | `--dir <path>` (required), `--nodes <n>` (`1`; more is refused), `--base-port <port>` (`7000`), `--segment-mb <mib>` (`1024`), `--retention-mb <mib>` (unset) |
+| `status`  | `--cluster <path>`                                                                                                                                            |
+| `streams` | `--cluster <path>`, `--prefix <p>` (`""`)                                                                                                                     |
+| `stored`  | `--cluster <path>`, `--prefix <p>` (`""`)                                                                                                                     |
+| `read`    | `--cluster <path>`, `--stream <name>` (`market`), `--limit <n>` (`100`)                                                                                       |
+| `scrub`   | `--cluster <path>`                                                                                                                                            |
+| `backup`  | `--config <path>`, `--to <path>` (both required)                                                                                                              |
+| `restore` | `--config <path>`, `--from <backup file>` (both required)                                                                                                     |
+
+```sh
+leader0-node init --dir ./single --segment-mb 64
+leader0-node serve --config ./single/node-0.json
+leader0-node status --cluster ./single/cluster.json
+leader0-node streams --cluster ./single/cluster.json --prefix nasdaq/
+leader0-node stored --cluster ./single/cluster.json
+leader0-node read --cluster ./single/cluster.json --stream nasdaq/trades.aapl
+leader0-node scrub --cluster ./single/cluster.json
+leader0-node backup --config ./single/node-0.json --to ./node.backup
+leader0-node restore --config ./restored/node-0.json --from ./node.backup
+```
+
+A cluster's commands (`place`, `repair`) are refused by name, saying that clustering is the Enterprise
+edition's; so is `init --nodes` above 1. There's no `demo` command (write with an [SDK](/quickstart)) and no `owner`.
+
+## leader0-node (Enterprise)
+
+The same config and `cluster.json` files, with a cluster's commands and flags.
 
 | Command               | What it does                                                         |
 | --------------------- | -------------------------------------------------------------------- |
@@ -23,7 +71,6 @@ Logs go to stderr; set the level with `RUST_LOG` (default `info`). The container
 | [`streams`](#streams) | List streams with a prefix that hold something.                      |
 | [`stored`](#stored)   | Streams and bytes per node, for a prefix.                            |
 | [`read`](#read)       | Read a stream from one node, in event-time order.                    |
-| [`demo`](#demo)       | Append demo events.                                                  |
 | [`owner`](#owner)     | Show each node's view of an owned stream's owner.                    |
 | [`repair`](#repair)   | Run a repair pass on one node now.                                   |
 | [`scrub`](#scrub)     | Reread a node's batches from disk; restore damaged ones from a peer. |
@@ -36,12 +83,11 @@ Logs go to stderr; set the level with `RUST_LOG` (default `info`). The container
 Run a node until SIGTERM, which drains it and exits 0 (within `drain_timeout_ms`; a second
 SIGTERM exits at once), or a storage fault, which exits 70: restart it and it recovers.
 
-| Flag                     | Default          |                                                                                                                                           |
-| ------------------------ | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `--config <path>`        | required         | The node's config file.                                                                                                                   |
-| `--member-from-hostname` | off              | The config lists every node in `peers`; this node is the one whose `id` is the ordinal at the end of `$HOSTNAME` (`leader0-2` is node 2). |
-| `--threads <n>`          |                  | Worker threads; implies `--runtime multi-thread`.                                                                                         |
-| `--runtime <r>`          | `current-thread` | `current-thread` or `multi-thread`. Without `--threads`, multi-thread uses all cores. Not `current-thread` with `--threads`.              |
+| Flag                     | Default    |                                                                                                                                           |
+| ------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `--config <path>`        | required   | The node's config file.                                                                                                                   |
+| `--member-from-hostname` | off        | The config lists every node in `peers`; this node is the one whose `id` is the ordinal at the end of `$HOSTNAME` (`leader0-2` is node 2). |
+| `--threads <n>`          | one thread | Worker threads.                                                                                                                           |
 
 ```sh
 leader0-node serve --config cluster/node-0.json
@@ -137,28 +183,6 @@ each writer log's frontier). For poking at data, not for consuming it; use an SD
 leader0-node read --cluster cluster/cluster.json --stream nasdaq/trades.aapl --limit 10
 ```
 
-### demo
-
-Append demo events (descending event time, ascending sequence) and print each ack: which node
-took it, how many copies, and a bitmask of the nodes that hold it.
-
-| Flag               | Default                           |                               |
-| ------------------ | --------------------------------- | ----------------------------- |
-| `--cluster <path>` | required                          |                               |
-| `--count <n>`      | `10`                              |                               |
-| `--copies <k>`     | smaller of the node count and `2` | Copies each append waits for. |
-| `--stream <name>`  | `market`                          |                               |
-| `--writer <name>`  | `demo-writer`                     |                               |
-| `--node <i>`       | `0`                               | Node to send to.              |
-
-```sh
-leader0-node demo --cluster cluster/cluster.json --count 5
-```
-
-```text
-seq 0 -> node 0 copies 2 nodes 0b11
-```
-
 ### owner
 
 For an owned stream (one with a single fenced owner), print each node's view: the epoch it's
@@ -237,7 +261,7 @@ list 1 is with 4 of 4 nodes; the others take it from them
 
 ### backup
 
-Export a **stopped** node to one file that `leader0-node-single restore` takes: every
+Export a **stopped** node to one file that the open-source `leader0-node restore` takes: every
 stream's batches and every reader group's position. Refused unless the node's list gives it
 every stream and repair has filled every log it holds. See
 [Backups and restore](/operate/backups).
@@ -270,54 +294,6 @@ missing or doesn't read (unless `--lossy`), and prints what it did and how long 
 ```sh
 leader0-node restore --config cluster/node-0.json
 ```
-
-## leader0-node-single
-
-The same config and `cluster.json` files. Every command talks to the one node, so there's no
-`--node`.
-
-| Command   | What it does                                                      |
-| --------- | ----------------------------------------------------------------- |
-| `serve`   | Run the node.                                                     |
-| `init`    | Write `node-0.json` and `cluster.json`.                           |
-| `status`  | Print the node's status.                                          |
-| `streams` | List streams with a prefix.                                       |
-| `stored`  | Streams and bytes for a prefix.                                   |
-| `read`    | Read a stream in event-time order.                                |
-| `scrub`   | Reread every batch from disk (reports damage; can't restore it).  |
-| `backup`  | Back up the stopped node to one file.                             |
-| `restore` | Restore the node from a backup file into an empty data directory. |
-
-`restore` reads the whole file before it writes anything. Killed partway, the node refuses to
-start until `restore` is run again.
-
-| Command   | Flags (defaults)                                                                                                                                              |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `serve`   | `--config <path>` (required), `--threads <n>` (default: one thread)                                                                                           |
-| `init`    | `--dir <path>` (required), `--nodes <n>` (`1`; more is refused), `--base-port <port>` (`7000`), `--segment-mb <mib>` (`1024`), `--retention-mb <mib>` (unset) |
-| `status`  | `--cluster <path>`                                                                                                                                            |
-| `streams` | `--cluster <path>`, `--prefix <p>` (`""`)                                                                                                                     |
-| `stored`  | `--cluster <path>`, `--prefix <p>` (`""`)                                                                                                                     |
-| `read`    | `--cluster <path>`, `--stream <name>` (`market`), `--limit <n>` (`100`)                                                                                       |
-| `scrub`   | `--cluster <path>`                                                                                                                                            |
-| `backup`  | `--config <path>`, `--to <path>` (both required)                                                                                                              |
-| `restore` | `--config <path>`, `--from <backup file>` (both required)                                                                                                     |
-
-```sh
-leader0-node-single init --dir ./single --segment-mb 64
-leader0-node-single serve --config ./single/node-0.json
-leader0-node-single status --cluster ./single/cluster.json
-leader0-node-single streams --cluster ./single/cluster.json --prefix nasdaq/
-leader0-node-single stored --cluster ./single/cluster.json
-leader0-node-single read --cluster ./single/cluster.json --stream nasdaq/trades.aapl
-leader0-node-single scrub --cluster ./single/cluster.json
-leader0-node-single backup --config ./single/node-0.json --to ./node.backup
-leader0-node-single restore --config ./restored/node-0.json --from ./node.backup
-```
-
-A cluster's commands (`place`, `repair`) are refused by name, pointing at `leader0-node`; so is
-`init --nodes` above 1. There's no `demo` or `owner` in this binary; `leader0-node demo` works against a single node (without
-`--copies` it waits for one copy there).
 
 ## leader0-kafka
 

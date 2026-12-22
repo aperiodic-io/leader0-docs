@@ -3,51 +3,55 @@ title: Run a cluster
 description: Size the nodes, label failure domains, write the node config and run leader0-node under systemd or as a Kubernetes StatefulSet.
 sidebar:
   order: 1
+  badge:
+    text: Enterprise
+    variant: default
 ---
 
-This page takes you from the 3-node cluster in the [quickstart](/quickstart) to one you
-can run for real: which binary, what hardware, how to label failure domains, what goes in each
-node's config file, and how to run it under systemd or Kubernetes.
+:::note[Enterprise edition]
+Clusters are in the [Enterprise edition](/editions). For one open-source node, the parts about
+[hardware](#hardware), [memory](#memory-bounds), [`serve`](#serve) and [systemd](#systemd) apply as
+they are, and the config is the same without `peers`.
+:::
 
-## Pick a binary
+This page covers running a cluster for real: which binary, what hardware, how to label failure
+domains, what goes in each node's config file, and how to run it under systemd or Kubernetes.
 
-There are two node binaries, built from the same source and reading the same config files.
+## Pick an edition
 
-| Binary                | Runs                                                                         | Build                                                             |
-| --------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `leader0-node-single` | One node, one copy of every batch                                            | `cargo build --release -p leader0-node --bin leader0-node-single` |
-| `leader0-node`        | A cluster: replication, repair, placement, moving streams, the control plane | `cargo build --release -p leader0-cluster --bin leader0-node`     |
+Both editions' node is called `leader0-node`, and both read the same config files.
 
-Both are open source (Apache-2.0). The single-node binary refuses anything that needs a second
-node, by name, before it writes anything: `peers`, `target_copies` above 1, a stream with
-`copies` above 1, `control: true`, write caching (`flush_delay_ms` above 0, since with one
-copy a power cut would lose what was acknowledged), `object_store.takeover_ms` and
-`object_store.destinations`, and a data directory a cluster has used.
+| Edition                  | Runs                                                                         | Get it                                        |
+| ------------------------ | ---------------------------------------------------------------------------- | --------------------------------------------- |
+| Open source (Apache-2.0) | One node, one copy of every batch                                            | The release, the container image, or build it |
+| Enterprise               | A cluster: replication, repair, placement, moving streams, the control plane | [Talk to us](https://aperiodic.io/contact)    |
+
+The open-source node refuses anything that needs a second node, by name, before it writes
+anything: `peers`, `target_copies` above 1, a stream with `copies` above 1, `control: true`, write
+caching (`flush_delay_ms` above 0, since with one copy a power cut would lose what was
+acknowledged), `object_store.takeover_ms` and `object_store.destinations`, and a data directory a
+cluster has used.
 
 ```text
-Error: --nodes 3: this binary runs one node; for a cluster run leader0-node (Core), see /editions/ in the docs
+Error: --nodes 3: this binary runs one node; clustering is the Enterprise edition's, see /editions/ in the docs
 ```
-
-The rest of this page is about `leader0-node`. It also runs one node, from a one-node config
-(`leader0-node init --nodes 1`).
 
 ### Release binaries
 
-Each [release](https://github.com/aperiodic-io/leader0/releases) has both binaries for Linux,
-x86_64 and aarch64, in `leader0-<version>-<arch>-unknown-linux-gnu.tar.gz`
+Each [release](https://github.com/aperiodic-io/leader0/releases) has the open-source node for
+Linux, x86_64 and aarch64, in `leader0-<version>-<arch>-unknown-linux-gnu.tar.gz`
 (`leader0-0.9.0-x86_64-unknown-linux-gnu.tar.gz`), and `SHA256SUMS` for every tarball. Check
-them with `sha256sum -c SHA256SUMS`. They're linked against glibc.
+them with `sha256sum -c SHA256SUMS`. They're linked against glibc. To build it:
+`cargo build --release -p leader0-node --bin leader0-node`.
 
 ### The container image
 
-`ghcr.io/aperiodic-io/leader0` is published from version tags (`:<version>`, `:<major.minor>`
-and `:latest`; linux/amd64 and linux/arm64). Its entrypoint is `leader0-node`, so the container's
-arguments are the command line (`serve --config ...`). It runs as user 65532 with its working
-directory at `/data`. Pin a version tag, never `latest`: a pod restarted after a release would
-run another build than its peers.
+`ghcr.io/aperiodic-io/leader0` is the open-source node, published from version tags (`:<version>`,
+`:<major.minor>` and `:latest`; linux/amd64 and linux/arm64). Its entrypoint is `leader0-node`, so
+the container's arguments are the command line (`serve --config ...`). It runs as user 65532 with
+its working directory at `/data`. Pin a version tag, never `latest`.
 
-There's no image of the single-node binary. To run one node from the image, write a one-node
-config and start only that node:
+Write a one-node config and start that node:
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/node:/data/node" \
@@ -78,7 +82,7 @@ leader0 doesn't publish a sizing table yet. Here's what the design tells you.
   node sizes its caches and its dedup budget to fit, and logs the result at startup:
   `memory plan: limit ... MiB; tail cache ..., requests in flight ..., dedup ids ...`.
 - **CPU:** by default `serve` runs the network and replication on one thread, which is the
-  least CPU per record. `--runtime multi-thread` gets about 37% more peak throughput on 2
+  least CPU per record. More worker threads (`--threads 2`) get about 37% more peak throughput on 2
   cores, at about 30% more CPU per batch. Use it only on a node with 2+ cores to itself.
 - **Recovery is single-threaded.** A restart reads the segment index files and replays the
   tail of the log. It logs its progress every 5 s (`recovery_progress_ms`).
@@ -166,7 +170,7 @@ that. These are the keys you'll actually touch:
 | `dedup_window_ms`                 | Turns dedup on. **Off by default.** See [Dedup](/concepts/dedup).                                                               |
 | `retention_bytes`, `retention_ms` | The node's cap on its log. See [Retention](/operate/retention).                                                                 |
 | `streams`                         | Per-stream and per-class settings (retention, compaction, copies).                                                              |
-| `flush_delay_ms`                  | 0 (default) fsyncs before every ack. Above 0 is write caching. See [Durability](/concepts/durability).                          |
+| `flush_delay_ms`                  | 0 (default) fsyncs before every ack. Above 0 is write caching (Enterprise). See [Durability](/concepts/durability).             |
 | `drain_timeout_ms`                | How long a SIGTERM drain may take (default 10 s).                                                                               |
 | `rpc_timeout_ms`                  | How long a peer request may take (default 1 s, plus the request's bytes at 4 MB/s).                                             |
 | `repair_interval_ms`              | How often each node runs a repair pass against its peers (default 1 s).                                                         |
@@ -215,10 +219,9 @@ leader0-node serve --config /etc/leader0/node.json
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--config <path>`        | The node's config file. Required.                                                                                                                                                                                       |
 | `--member-from-hostname` | The config lists every node in `peers`, this one included. The node takes its `id` and `domain` from the entry whose id is the ordinal at the end of `$HOSTNAME` (`leader0-2` is node 2). For a Kubernetes StatefulSet. |
-| `--threads <n>`          | Worker threads. Implies `--runtime multi-thread`.                                                                                                                                                                       |
-| `--runtime <r>`          | `current-thread` (default unless `--threads` is given) or `multi-thread` (all cores unless `--threads` says otherwise). `--threads` with `current-thread` is refused.                                                   |
+| `--threads <n>`          | Worker threads. Default: one thread.                                                                                                                                                                                    |
 
-The single-node binary's `serve` takes `--config` and `--threads` only.
+The open-source node's `serve` takes `--config` and `--threads` only.
 
 ### Stopping: SIGTERM drains
 
@@ -320,7 +323,7 @@ spec:
       terminationGracePeriodSeconds: 30
       containers:
         - name: leader0
-          image: ghcr.io/aperiodic-io/leader0:<version>
+          image: <your Enterprise image>
           args:
             [
               'serve',

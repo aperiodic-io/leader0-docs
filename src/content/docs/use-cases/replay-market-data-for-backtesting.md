@@ -64,9 +64,9 @@ which is handy for checking a replay. See [Ordering](/concepts/ordering).
 ## Event time and accept time
 
 Every event carries the event time the feed handler gave it, normally the exchange's timestamp in
-microseconds. The Parquet export (Delta Lake or Iceberg) adds the time the cluster accepted each batch
+microseconds. The Parquet export (Delta Lake or Iceberg) adds the time leader0 accepted each batch
 (`accept_ms`) beside `event_time_us`. The first says when the exchange stamped an event, the second
-when it reached your cluster, which matters when a backtest must not act on data before it arrived.
+when it reached you, which matters when a backtest must not act on data before it arrived.
 
 ## History in the object store
 

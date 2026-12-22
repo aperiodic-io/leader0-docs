@@ -45,7 +45,7 @@ A table's format is fixed. A node whose `export.url` already holds the other for
 second table beside the first would write every event again. To change format, point `url` at a
 new prefix and export from the start; the old table stays where it is.
 
-On a cluster, as for Delta, `export` needs an `object_store`, and the node that archives a stream
+On a cluster (Enterprise), as for Delta, `export` needs an `object_store`, and the node that archives a stream
 exports it. Another node takes over if that one dies, and each event is exported once.
 
 ## What is written
