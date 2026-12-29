@@ -20,9 +20,9 @@ better choice.
 | Deduplication      | By producer and sequence ID; only one producer with a given name may publish to a topic at a time | By a dedup id you set per event, across any number of producers                               |
 | Subscriptions      | Exclusive, shared, failover and key_shared                                                        | A group is a saved position; two consumers in one group both read everything                  |
 | Retention default  | Acknowledged messages are deleted unless retention is set                                         | Reading deletes nothing; a byte or age limit drops events                                     |
-| Multi-tenancy      | Tenants and namespaces built in                                                                   | Tokens scoped to stream prefixes; tenants in the control plane                                |
+| Multi-tenancy      | Tenants and namespaces built in                                                                   | Tokens scoped to stream prefixes; no tenants in the open build                                |
 | Geo-replication    | Built in                                                                                          | No replication between clusters                                                               |
-| Object storage     | Tiered storage offloads older backlog to S3, GCS and others                                       | Tiered streams, off-site archive, Delta Lake or Iceberg export                                |
+| Object storage     | Tiered storage offloads older backlog to S3, GCS and others                                       | Tiered streams, off-site archive, Delta Lake export                                           |
 
 ## Deduplication with two feed handlers
 

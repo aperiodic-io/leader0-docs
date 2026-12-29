@@ -12,17 +12,17 @@ specific to Redpanda.
 
 ## Side by side
 
-|                           | Redpanda                                                                                               | leader0                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Write path                | Every partition is a Raft group with one elected leader                                                | Any of a stream's nodes accepts the write                                  |
-| On a dead leader          | Followers start an election after `election_timeout_ms` (1,500 ms by default) without a heartbeat      | No election. The client resends the same batch to another node             |
-| What the ack means        | Production mode: fsynced on a majority of replicas. Write caching: received on a majority, fsync later | Default: fsynced on 2 of 3 nodes. Write caching: written on 2, fsync later |
-| Memory                    | Allocated up front, partitioned and pinned to cores                                                    | Budgets sized from the memory limit at startup; idle streams leave RAM     |
-| Object storage            | Tiered Storage, an Enterprise feature                                                                  | Tiered streams, off-site archive and Parquet export, all Apache-2.0        |
-| Licence                   | Redpanda Community Edition License; free up to 50 cores per organization                               | Apache-2.0                                                                 |
-| Protocol and clients      | Kafka API, so every Kafka client                                                                       | Its own protocol; Rust, Go, Python, C, C++ and TypeScript clients          |
-| Duplicates from A/B feeds | Both copies stored (the idempotent producer covers one producer's retries)                             | Dropped at ingest by dedup id, within a window                             |
-| Managed service           | Redpanda Cloud                                                                                         | None; you run it                                                           |
+|                           | Redpanda                                                                                                                                                                   | leader0                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Write path                | Every partition is a Raft group with one elected leader                                                                                                                    | Any of a stream's nodes accepts the write                                  |
+| On a dead leader          | Followers start an election after `election_timeout_ms` (1,500 ms by default) without a heartbeat                                                                          | No election. The client resends the same batch to another node             |
+| What the ack means        | Production mode: fsynced on a majority of replicas. Write caching: received on a majority, fsync later                                                                     | Default: fsynced on 2 of 3 nodes. Write caching: written on 2, fsync later |
+| Memory                    | Allocated up front, partitioned and pinned to cores                                                                                                                        | Budgets sized from the memory limit at startup; idle streams leave RAM     |
+| Object storage            | Tiered Storage, an Enterprise feature                                                                                                                                      | Tiered streams, off-site archive and Parquet export, all Apache-2.0        |
+| Licence                   | Redpanda Community Edition License; free up to 50 cores per organization; [no longer source-available from 26.3.1](https://www.redpanda.com/blog/r2-the-engine-of-engines) | Apache-2.0                                                                 |
+| Protocol and clients      | Kafka API, so every Kafka client                                                                                                                                           | Its own protocol; Rust, Go, Python, C, C++ and TypeScript clients          |
+| Duplicates from A/B feeds | Both copies stored (the idempotent producer covers one producer's retries)                                                                                                 | Dropped at ingest by dedup id, within a window                             |
+| Managed service           | Redpanda Cloud                                                                                                                                                             | None; you run it                                                           |
 
 ## Failover
 
@@ -84,7 +84,7 @@ dedicated hosts.
 
 No. leader0 has its own wire protocol and SDKs. The repository includes an experimental Kafka
 listener for evaluation, off by default and not a production path; see
-[what it serves and refuses](https://github.com/aperiodic-io/leader0/blob/main/docs/KAFKA-COMPATIBILITY.md).
+[what it serves and refuses](https://github.com/aperiodic-io/leader0/blob/v0.9.0/docs/KAFKA-COMPATIBILITY.md).
 
 ### Does leader0 have Redpanda's write caching?
 
@@ -94,7 +94,7 @@ the batch, with the fsync at most that many milliseconds later. The default, 0, 
 ### Can I keep history in S3 with both?
 
 Yes. Redpanda's Tiered Storage needs an Enterprise licence. leader0's tiered streams, off-site
-archive and Delta Lake and Iceberg export are part of the Apache-2.0 code; see
+archive and Delta Lake export are part of the Apache-2.0 code; see
 [Tiered streams and the object store](/operate/retention#tiered-streams-and-the-object-store).
 
 ## Sources
