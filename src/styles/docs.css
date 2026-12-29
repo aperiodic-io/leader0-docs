@@ -162,3 +162,38 @@ h4,
 .l0-page-actions > *:hover {
   color: var(--sl-color-white);
 }
+
+/* A list of links drawn as cards, each a link all over. */
+.l0-cards ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.sl-markdown-content .l0-cards li {
+  position: relative;
+  margin: 0;
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: 4px;
+  padding: 1rem;
+  background: var(--l0-soft);
+  color: var(--sl-color-gray-3);
+}
+
+.l0-cards li:hover {
+  border-color: var(--sl-color-accent);
+}
+
+.sl-markdown-content .l0-cards a {
+  color: var(--sl-color-white);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.l0-cards a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
