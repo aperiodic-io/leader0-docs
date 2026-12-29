@@ -210,8 +210,8 @@ default:
 }
 ```
 
-Once a node has promised a stream to an owner it refuses every plain producer of that stream, with
-`ErrRefused`, until the stream is deleted (more in the [Rust guide](/guides/rust)). Readers use a
+0.9.0 doesn't stop a plain producer from writing to an owned stream, so keep those names apart.
+Readers use a
 normal `Consumer`; the events come from the writer `__owner`. `o.Told(ctx)` waits,
 best effort and 0.5 s at most, until readers on every node see the last append. An `Owner` is not
 safe for concurrent use. More in the [Rust guide](/guides/rust).

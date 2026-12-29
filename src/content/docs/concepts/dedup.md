@@ -55,8 +55,7 @@ Then add a window to **every** node config and restart the nodes:
 
 Five minutes (300,000 ms) is a sensible start for raw market data: long enough to cover a
 collector reconnecting and replaying. A node then drops an event whose dedup id it saw on the same
-stream within the window, in a batch that it accepted and has seen acknowledged (or earlier in the
-same batch). Events with an empty dedup id are never dropped.
+stream within the window. Events with an empty dedup id are never dropped.
 
 | Key                       | Default                                                               | What                                                                                                                                        |
 | ------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -101,18 +100,17 @@ Write-path dedup can let a second copy into the log when:
 
 - **A failover sends the two copies to different nodes.** Each node checks its own index, so
   copies accepted by two different nodes within moments can both be stored.
-- **The first copy's batch isn't acknowledged yet.** A node drops an event only against a batch
-  it has seen acknowledged, so that losing the batch it dropped against can't lose the event. A
-  copy that reaches the node before the first copy's batch is acknowledged is stored too.
-- **A node restarts inside the window.** On a cluster, a restart rebuilds the window from the log
-  as ids that drop nothing: a copy that arrives after the restart is stored. A node on its own,
-  with no peers, rebuilds ids that go on dropping.
+- **A node restarts inside the window.** A restart rebuilds the window from the log, but a copy
+  arriving at the right moment can still slip through.
 
 In both cases the Rust and Go `Consumer` still deliver the id once. Readers with no state of
 their own (a `Tail`, a `Follow`, the CLI `read`) see both copies.
 
 ## What it does not do
 
+- **Not only against acknowledged batches.** A node can drop a copy against a first batch that
+  isn't acknowledged yet. If that batch is then lost (a lost disk, or a power cut under write
+  caching), the event is lost with it.
 - **Not past the window.** An id seen again after `dedup_window_ms` is a new event.
 - **Not on compacted streams.** A compacted stream's key is its compaction key, and those streams
   are never deduplicated.

@@ -39,13 +39,8 @@ a time instead, with dense sequence numbers across owners: a new owner takes ove
 old one. You take it with `client.own(stream)`; see the [Rust SDK guide](/guides/rust) and the
 [Go SDK guide](/guides/go).
 
-Once a node has promised a stream to an owner, it takes no batch from a plain producer on that
-stream, from a client or as a peer's copy. The plain producer's append is refused (`Rejected`). That
-holds on the nodes the promise reached, and it holds until the stream is deleted: even a claim
-that later fails leaves the nodes it reached closed to plain writers. Repair isn't admission, so a
-batch acknowledged before the promise still reaches a node that missed it. A retry of a batch the
-node already holds still answers as a duplicate, so a producer whose ack was lost isn't told
-nothing was stored. To use a name for plain writers again, delete the stream and start afresh.
+0.9.0 doesn't stop a plain producer from writing to an owned stream, so give owned streams names
+that no plain producer uses.
 
 ## Events
 

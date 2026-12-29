@@ -70,7 +70,7 @@ against leader0's 4.3 ms. It's one machine, not dedicated hosts.
 | Message key for dedup or compaction | A dedup id per event; a [compacted stream](/concepts/compacted) for latest-value-per-key     |
 | Consumer group spreading partitions | A group is a saved position. Run one consumer per group per stream, and split work by stream |
 | Offset                              | A cursor, valid on every node                                                                |
-| Kafka Connect sink to a lake        | Your own archiver, or the built-in Delta Lake or Iceberg export                              |
+| Kafka Connect sink to a lake        | Your own archiver, or the built-in Delta Lake export                                         |
 | Schema Registry                     | None. Payloads are bytes; keep your schema in your code                                      |
 | Kafka clients in any language       | Rust, Go, Python, C, C++ and TypeScript SDKs                                                 |
 
@@ -79,7 +79,7 @@ separate binary (`leader0-kafka`), that lets Kafka clients create topics, produc
 consumer group against leader0 streams. It's off by default, runs only if you start it, and isn't a
 production path: it's one externally fenced listener per prefix over streams that must not be
 trimmed, with no transactions, compaction or topic settings. It
-[lists what it serves and refuses](https://github.com/aperiodic-io/leader0/blob/main/docs/KAFKA-COMPATIBILITY.md).
+[lists what it serves and refuses](https://github.com/aperiodic-io/leader0/blob/v0.9.0/docs/KAFKA-COMPATIBILITY.md).
 
 You don't have to move everything. Kafka can stay the company's event bus while feed handlers
 write to leader0, and a small consumer forwards what a Kafka-based system downstream needs.
@@ -117,7 +117,7 @@ minutes. Point a second feed handler at it and compare.
 - [Market-data broker benchmark](https://github.com/aperiodic-io/market-message-broker-benchmarks)
   and its [methodology](https://github.com/aperiodic-io/market-message-broker-benchmarks/blob/main/docs/METHODOLOGY.md).
 - leader0, [README](https://github.com/aperiodic-io/leader0),
-  [Kafka listener](https://github.com/aperiodic-io/leader0/blob/main/docs/KAFKA-COMPATIBILITY.md) and
+  [Kafka listener](https://github.com/aperiodic-io/leader0/blob/v0.9.0/docs/KAFKA-COMPATIBILITY.md) and
   [Is leader0 a good fit?](/fit).
 - Apache Kafka 4.0, [Design](https://kafka.apache.org/40/design/design/) (producers and partition
   leaders, the idempotent producer), [Basic operations](https://kafka.apache.org/40/operations/basic-kafka-operations/)

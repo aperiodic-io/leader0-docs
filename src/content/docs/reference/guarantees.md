@@ -32,26 +32,21 @@ producer starts a new epoch, and the old one is fenced. Repair and hand-off copy
 already held, so they aren't fenced.
 
 **Unknown means maybe.** A batch whose append returned `Unknown` (a timeout, a node down) may
-still exist. The client retries the same bytes; repair spreads whatever copies exist. If a node's
-own write fails after it already sent the batch to its peers, the node is fenced: it takes no
-more writes until it restarts, in a new incarnation, and repair then settles what it held.
+still exist. The client retries the same bytes; repair spreads whatever copies exist.
 
 **Convergence.** Every node that holds a stream converges, through repair, to the union of all
 copies. Given the same content, every node returns the same read order: event time, then
-writer, epoch and sequence. A repair pass also sends a peer again a batch whose reply was lost.
-It moves on past a log the peer refuses for good, and stops after a bounded number of batches
-or about 64 MiB, so one refused log can't hold up the rest.
+writer, epoch and sequence. A repair pass also sends a peer again a batch whose reply was lost,
+at most 256 a pass.
 
-**Owned streams close to plain writers.** Once a node has promised an owned stream to an owner,
-it takes no batch from a plain (non-owner) writer on that stream, from a client or a peer,
-until the stream is deleted. Such a writer gets a bare `Rejected`. A retry of a batch the node
-already holds is still a duplicate, and repair and hand-off still copy batches acknowledged
-before the promise.
+**Owned streams don't close to plain writers.** An owner is fenced by a newer owner, but in 0.9.0
+a plain producer can still write to an owned stream. Keep the two apart by name.
 
 **Dedup when you turn it on.** With `dedup_window_ms` set, an event whose dedup id the
 accepting node saw within the window is dropped. Write-path dedup is per node and best effort:
-after a failover, an id can be stored twice. The SDKs' consumers drop such copies within the
-window. See [Dedup](/concepts/dedup).
+after a failover, an id can be stored twice. The Rust and Go consumers drop such copies within
+the window. An event dropped against a batch that wasn't yet acknowledged is lost if that batch
+is. See [Dedup](/concepts/dedup).
 
 ## What's traded away
 
@@ -140,7 +135,7 @@ What's public: the [public repository](https://github.com/aperiodic-io/leader0) 
 protocol models (`crates/models`), the property and model tests, the Kani proofs, the fuzz
 targets, the cluster's tests and its real-process scenarios (the feature files), the Jepsen
 suite (`jepsen/`), and
-[spec/README.md](https://github.com/aperiodic-io/leader0/blob/main/spec/README.md), which says
+[spec/README.md](https://github.com/aperiodic-io/leader0/blob/v0.9.0/spec/README.md), which says
 what each check covers and to what bound. What isn't: the deterministic simulation lives in
 leader0's private repository. spec/README.md describes it, but you can't run it yourself.
 

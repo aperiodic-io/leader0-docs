@@ -197,9 +197,8 @@ try {
 
 Any other error from an append leaves its outcome unknown, and the owner takes no more appends:
 call `own` again, then check `owner.len` or `await owner.read(from)`. Readers use a normal
-consumer; the events come from the writer `__owner`. Once a node has promised a stream to an
-owner, it refuses every plain producer of that stream until the stream is deleted. More in the
-[Rust guide](/guides/rust).
+consumer; the events come from the writer `__owner`. 0.9.0 doesn't stop a plain producer from
+writing to an owned stream, so keep those names apart. More in the [Rust guide](/guides/rust).
 
 ## Errors
 
@@ -214,10 +213,9 @@ Every error is a `Leader0Error` with a `code`. The ones you'll handle:
 | `TimeoutError`, `TransportError`, `ClosedError` | A request timed out, a connection failed, or the client is closed |
 
 What to do about each failed append is on [Handling failed appends](/guides/append-failures). In
-TypeScript a refused or unknown batch is told once, with every batch after it that was in flight:
-they lie past a gap in the epoch, and none is sent again. The producer goes on in a new epoch,
-numbering from 0, and the events you sent and hadn't flushed go there. Send the events of the
-failed batches again if you still may.
+TypeScript a refused or unknown batch ends the producer: it's told once, with every batch after it
+that was in flight, none of them is sent again, and every later `flush` throws `RefusedError`.
+Open a new producer and send those events again if you still may.
 
 ## TLS and timeouts
 

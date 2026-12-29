@@ -202,27 +202,14 @@ owner.told().await; // optional, best effort (0.5 s at most): readers on every n
 - Any other error leaves the outcome unknown, and the owner takes no more appends
   (`is_poisoned()`). Call `client.own` again, then check `owner.len()` (the next sequence number)
   or `owner.read(from, max_bytes)` to see what landed.
-- `own` claims at the clock. A node that refuses the claim because it is fenced at or above that
-  epoch (an owner whose clock ran ahead) is claimed past once, at the clock or one above its
-  fence, whichever is greater: the later claim takes the stream over, as any takeover does. A
-  second refusal is the answer. Two owners that claim at about the same moment can fence each
-  other once each, so an application that calls `client.own` again on every refusal takes turns
-  with the other: call it again on `e.reclaim()` only. Every SDK with owners does this.
 - Readers use a normal consumer. An owned stream's events come from the writer `__owner`.
 - `owner.current()` asks whether this owner still holds the stream, without fencing anyone.
   `client.delete_owned(stream, owner.epoch())` deletes it, unless a newer owner took over.
 
-An owned stream is closed to plain writers. Once a node has promised the stream to an owner, it
-refuses any other producer's batch for that stream (a bare `append_refused`, with no reason on the
-wire), even after a claim that later failed, until the stream is deleted and created again. A
-stream that already holds a plain writer's data can't be claimed: pick a new name, or delete it
-first. Two cases still get through: repair copies batches a node missed, so an append that was
-acknowledged before the promise still reaches every node, and an exact retry of a batch a node
-already holds is answered as a duplicate, so a producer whose ack was lost isn't told "nothing
-stored". When a stream's nodes change, a node follows every peer once more before the change settles, and
-takes an owned stream's copies from a majority of the nodes of each list it went by.
+  0.9.0 doesn't stop a plain producer from writing to an owned stream, so give owned streams names
+  that no plain producer uses.
 
-The single-node `leader0-node-single` serves owned streams too, with the same fencing but no
+The single-node `leader0-node-community` serves owned streams too, with the same fencing but no
 failover.
 
 ## TLS
