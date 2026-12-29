@@ -13,10 +13,10 @@ node's config file, and how to run it under systemd or Kubernetes.
 
 There are two node binaries, built from the same source and reading the same config files.
 
-| Binary                | Runs                                                                         | Build                                                             |
-| --------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `leader0-node-single` | One node, one copy of every batch                                            | `cargo build --release -p leader0-node --bin leader0-node-single` |
-| `leader0-node`        | A cluster: replication, repair, placement, moving streams, the control plane | `cargo build --release -p leader0-cluster --bin leader0-node`     |
+| Binary                   | Runs                                                                         | Build                                                                |
+| ------------------------ | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `leader0-node-community` | One node, one copy of every batch                                            | `cargo build --release -p leader0-node --bin leader0-node-community` |
+| `leader0-node`           | A cluster: replication, repair, placement, moving streams, the control plane | `cargo build --release -p leader0-cluster --bin leader0-node`        |
 
 Both are open source (Apache-2.0). The single-node binary refuses anything that needs a second
 node, by name, before it writes anything: `peers`, `target_copies` above 1, a stream with
@@ -46,15 +46,13 @@ arguments are the command line (`serve --config ...`). It runs as user 65532 wit
 directory at `/data`. Pin a version tag, never `latest`: a pod restarted after a release would
 run another build than its peers.
 
-There's no image of the single-node binary. To run one node from the image, write a one-node
-config and start only that node:
+The single-node binary has its own image, `ghcr.io/aperiodic-io/leader0-community`, with the same
+tags. Its entrypoint is `leader0-node-community`:
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/node:/data/node" \
-  ghcr.io/aperiodic-io/leader0:0.9.0 init --nodes 1 --dir /data/node
+  ghcr.io/aperiodic-io/leader0-community:0.9.0 init --dir /data/node
 ```
-
-(`ghcr.io/aperiodic-io/leader0-community` isn't published any more; its 0.9.0 tags remain.)
 
 ## Hardware
 
@@ -68,8 +66,7 @@ leader0 doesn't publish a sizing table yet. Here's what the design tells you.
   segments' worth free (`disk_reserve_bytes`). Locally, use `init --segment-mb 64`.
 - **RAM goes to recent data, not to history.** Batches in the active segment cost about
   340 bytes each in RAM until the segment is sealed. Once sealed they cost about 6 bytes each.
-  So a node that retains tens of millions of batches (one market-data deployment keeps
-  about 74 GiB of log per node) still fits in a modest pod. A smaller `segment_size` lowers
+  So a node that retains tens of millions of batches still fits in a modest pod. A smaller `segment_size` lowers
   the active segment's share.
 - **Many streams are cheap when idle.** A stream in RAM costs about 1.6 KB. One nobody has
   used for 10 minutes leaves RAM and costs about 37 bytes
@@ -237,9 +234,9 @@ supervisor restart it; the start recovers from the log.
 
 ## systemd
 
-One unit per node. This is the unit leader0 ships for bare metal, cut to the lines that matter
-(the full one also sandboxes the process: `ProtectSystem=strict` with only the data directory
-writable, no capabilities, `@system-service` system calls):
+One unit per node. A unit for bare metal, cut to the lines that matter (you can also sandbox the
+process: `ProtectSystem=strict` with only the data directory writable, no capabilities,
+`@system-service` system calls):
 
 ```ini
 # /etc/systemd/system/leader0-node.service
@@ -280,8 +277,8 @@ Install the config owned by `leader0`, mode `0600`, since it holds the tokens. L
 
 ## Kubernetes
 
-Run the nodes as a StatefulSet with one config for all pods and `--member-from-hostname`. This
-follows the manifest leader0 runs (3 nodes, 3 copies, node-local disks):
+Run the nodes as a StatefulSet with one config for all pods and `--member-from-hostname`. An
+example manifest (3 nodes, 3 copies, node-local disks):
 
 ```yaml
 apiVersion: v1

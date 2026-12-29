@@ -17,7 +17,7 @@ position.
 
 ```sh
 systemctl stop leader0
-leader0-node-single backup --config /etc/leader0/node.json --to /backup/leader0-2026-12-13.backup
+leader0-node-community backup --config /etc/leader0/node.json --to /backup/leader0-2026-12-13.backup
 systemctl start leader0
 ```
 
@@ -34,8 +34,8 @@ refuses (`another node holds this data directory`).
 whose `data_dir` is empty or doesn't exist yet:
 
 ```sh
-leader0-node-single restore --config /etc/leader0/node.json --from /backup/leader0-2026-12-13.backup
-leader0-node-single serve --config /etc/leader0/node.json
+leader0-node-community restore --config /etc/leader0/node.json --from /backup/leader0-2026-12-13.backup
+leader0-node-community serve --config /etc/leader0/node.json
 ```
 
 ```text
@@ -116,22 +116,15 @@ Run it on a schedule, a node at a time, and alert on `damaged` above 0.
 ## A node that refuses to start
 
 A node reads its files when it starts, and what it does with a damaged one depends on the file.
-These were checked with one node of three damaged, and with two:
 
-| Damaged                                                                       | The start                                                                                                                                                                                             |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The final group of the active segment, torn (a crash cut it)                  | Cuts it, logs `recovery truncated the end of the log`, counts it (`leader0_recovery_truncated_records`, `leader0_recovery_truncated_bytes`) and serves. Repair refills an acknowledged batch it held. |
-| A record of the active segment, with a later group after it                   | Refuses, saying `corrupt`.                                                                                                                                                                            |
-| The log, shorter than the streams database's last checkpoint covers           | Refuses, saying `the streams database covers the log up to lsn ...`: acknowledged records are lost.                                                                                                   |
-| A sealed segment's records (changed, or the file cut short)                   | Serves: the start reads the index, not the segment. A read of a lost batch fails, never short; a [scrub](#scrub-check-whats-on-disk) takes each batch back from a peer.                               |
-| A sealed segment's index                                                      | Rebuilds it from the segment.                                                                                                                                                                         |
-| One of the two `MANIFEST` slots                                               | Reads the other. With both damaged it refuses, saying `both manifest slots are invalid`.                                                                                                              |
-| An [owned stream's](/guides/rust#owned-streams) copy record in `streams.redb` | Refuses, naming the stream: `its copy's record is damaged or of an unknown version`.                                                                                                                  |
-
-The last row is a refusal because the record holds the stream's fence. A node that started
-without it would forget which owner the stream was promised to, and take a plain writer's batch on
-the stream. A record in a format this build no longer reads (version 1 or 2) is refused the same
-way; such a node used to start, and refuse the record by name when the stream was first used.
+| Damaged                                                             | The start                                                                                                                                                               |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The final group of the active segment, torn (a crash cut it)        | Cuts it and serves. Repair refills an acknowledged batch it held.                                                                                                       |
+| A record of the active segment, with a later group after it         | Refuses, saying `corrupt`.                                                                                                                                              |
+| The log, shorter than the streams database's last checkpoint covers | Refuses, saying `the streams database covers the log up to lsn ...`: acknowledged records are lost.                                                                     |
+| A sealed segment's records (changed, or the file cut short)         | Serves: the start reads the index, not the segment. A read of a lost batch fails, never short; a [scrub](#scrub-check-whats-on-disk) takes each batch back from a peer. |
+| A sealed segment's index                                            | Rebuilds it from the segment.                                                                                                                                           |
+| One of the two `MANIFEST` slots                                     | Reads the other. With both damaged it refuses, saying `both manifest slots are invalid`.                                                                                |
 
 A refusal is yours to act on: **replace the node empty**. Empty its data directory, as in
 [Replace a dead node](/operate/scaling#replace-a-dead-node), and repair fills it from its peers

@@ -80,9 +80,9 @@ The Go, Python and TypeScript SDKs have both too.
 
 ## Is there a container image?
 
-Yes: `ghcr.io/aperiodic-io/leader0`, built from `main`. [Run a cluster](/operate/cluster)
-shows a Kubernetes StatefulSet and a systemd unit. For one node, run the same image with
-`leader0-node init --nodes 1`; there's no separate single-node image.
+Yes: `ghcr.io/aperiodic-io/leader0`, tagged per release (`0.9.0`, `0.9`, `latest`).
+[Run a cluster](/operate/cluster) shows a Kubernetes StatefulSet and a systemd unit. For one node
+there's `ghcr.io/aperiodic-io/leader0-community`.
 
 ## What's with the name?
 
