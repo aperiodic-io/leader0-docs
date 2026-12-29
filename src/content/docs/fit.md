@@ -1,12 +1,37 @@
 ---
 title: Is leader0 a good fit?
-description: When leader0 is the right broker, and when Kafka, Aeron, NATS or a plain database is the better choice.
+description: When leader0 fits AI agent sessions or market data, and when Redis Streams, Postgres, S2, a workflow engine, Kafka or Aeron is the better choice.
 ---
 
 leader0 does a few things very well and leaves some things out on purpose. Here's the honest
 version, so you can decide in a couple of minutes.
 
-## A good fit
+## Agent sessions
+
+A good fit when:
+
+- **You want a durable stream per session** that a UI follows live and a restarted worker reads
+  back. See [One stream per agent session](/use-cases/agent-sessions).
+- **The data has to stay in your network,** so a hosted service is out.
+- **You have many sessions,** and tokens and retention per tenant prefix are enough to separate
+  them.
+
+Pick something else when:
+
+- **You already run Redis and can lose the last few writes.** Redis Streams is one system fewer.
+  Its [replication is asynchronous](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/),
+  so an acknowledged step can be lost in a failover.
+- **You run a modest number of agents and already have Postgres.** A table of steps gives you SQL
+  and a transaction with the rest of your data.
+- **You want nothing to operate, or an HTTP API.** A hosted stream store such as
+  [S2](https://s2.dev/docs/intro) offers both. leader0 0.9 has neither.
+- **You need retries, timers or a run that resumes its own code.** That's a workflow engine.
+  leader0 only records what happened.
+- **You expect a plug-in for your agent framework.** There isn't one; you call the SDK.
+
+## Market data
+
+A good fit when:
 
 - **You collect exchange or venue data and store it.** Feed handlers write ticks, book updates
   and trades; strategies, archivers and analytics read them live or replay them later.
@@ -20,7 +45,7 @@ version, so you can decide in a couple of minutes.
 - **You want to run it yourself.** One binary, JSON config files, no ZooKeeper, no JVM. There's a
   container image, and [Run a cluster](/operate/cluster) covers Kubernetes and systemd.
 
-## Probably not a fit
+## Probably not a fit, for either
 
 - **You need one total order across many producers.** leader0 orders each writer's events
   exactly. Across writers there's no single order: a reader gets each writer in sequence, interleaved
