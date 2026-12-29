@@ -63,7 +63,7 @@ A good fit when:
   compacted stream keeps the latest value per key, but nothing commits across streams atomically.
 - **macOS or Windows servers.** The node runs on Linux only (the SDKs build anywhere).
 - **You want a managed cloud service.** There isn't one. You run the cluster;
-  [talk to us](https://aperiodic.io/contact) if you'd like help.
+  [talk to us](https://leader0.com/contact) if you'd like help.
 
 ## Things to know before you start
 
