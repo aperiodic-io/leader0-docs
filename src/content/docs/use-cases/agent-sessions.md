@@ -139,7 +139,8 @@ old worker: fenced
 1 {"step": 2, "from": "new"}
 ```
 
-Owned appends carry no dedup id, and an owned stream refuses plain producers until it's deleted.
+Owned appends carry no dedup id. 0.9.0 doesn't stop a plain producer from writing to an owned
+stream, so write a session one way or the other.
 
 ## Several readers
 
@@ -288,7 +289,7 @@ duckdb.sql("SELECT stream, count(*) AS events FROM delta_scan('cluster/lake') GR
 
 Read it as a Delta table: a plain Parquet glob also picks up files a delete has removed from the
 table but not yet from disk. On a cluster, export also needs an object store. See
-[Retention](/operate/retention#export-to-parquet-delta-and-iceberg).
+[Retention](/operate/retention#export-to-parquet-and-delta).
 
 ## What leader0 doesn't do
 
