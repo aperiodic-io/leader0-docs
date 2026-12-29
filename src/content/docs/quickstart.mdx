@@ -1,264 +1,246 @@
 ---
 title: Quickstart
-description: Build leader0, run a 3-node cluster on one machine, write and read events, then kill a node and watch nothing get lost. About ten minutes.
+description: Run one leader0 node, write an agent session to its own stream from Python, follow it live, resume after killing the reader and replay it. Then run three nodes and kill one.
 ---
 
-import { Steps, TabItem, Tabs } from '@astrojs/starlight/components';
+import { TabItem, Tabs } from '@astrojs/starlight/components';
 
-You'll run a real 3-node cluster on one Linux machine, write some events, kill a node in the
-middle, and watch the cluster heal. Then you'll do the same from Rust or Go, including the
-part leader0 exists for: two collectors sending the same trade, and the reader seeing it once.
+You'll write an agent session's steps to a stream of its own, follow them live from a second
+process, kill the reader, resume where it stopped and replay the session from the start. Nothing
+to build.
 
-**You need:** Linux, `git`, [rustup](https://rustup.rs) and `jq`. On macOS, use a Linux VM or
-container: the node is Linux-only, while the SDKs build anywhere.
+**You need:** Python 3.10 or later, and either Docker or Linux with glibc 2.38 or later
+(Ubuntu 24.04, Debian 13).
 
-<Steps>
+## 1. Start one node
 
-1. **Build the node.**
+<Tabs syncKey="node">
+<TabItem label="Docker">
 
-   ```sh
-   git clone https://github.com/aperiodic-io/leader0
-   cd leader0
-   cargo build --release -p leader0-cluster --bin leader0-node
-   ```
+```sh
+IMG=ghcr.io/aperiodic-io/leader0:0.9.0
+mkdir cluster
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/cluster:/data/cluster" $IMG \
+  init --nodes 1 --dir /data/cluster --segment-mb 64
 
-   rustup picks up the pinned toolchain by itself. The first build takes a few minutes. You get
-   one binary, `target/release/leader0-node`: the node and its admin CLI.
+# Listen on every interface of the container, so the published port reaches the node.
+sed -i.bak 's/127.0.0.1:7000/0.0.0.0:7000/' cluster/node-0.json && rm cluster/node-0.json.bak
 
-   To skip the build, take `leader0-<version>-<arch>-unknown-linux-gnu.tar.gz` from the
-   [GitHub release](https://github.com/aperiodic-io/leader0/releases), which holds it. Run
-   that binary in place of `./target/release/leader0-node` below.
-
-2. **Write the configs for three nodes.**
-
-   ```sh
-   ./target/release/leader0-node init --nodes 3 --dir ./cluster --segment-mb 64
-   ```
-
-   ```text
-   wrote 3 node configs and cluster.json to ./cluster
-   ```
-
-   Each `node-N.json` is one node's config: its port (7000, 7001, 7002; `--base-port` moves
-   them), its data directory, its failure domain and its peers. `cluster.json` is what a client
-   needs: the node addresses and a token. (`--segment-mb 64` keeps the disk use small on one
-   machine; the default is 1 GiB segments.)
-
-3. **Turn on deduplication.** It's off until you give it a window. Five minutes is what we use
-   on raw market-data streams:
-
-   ```sh
-   for i in 0 1 2; do
-     jq '.dedup_window_ms = 300000' cluster/node-$i.json > tmp.json && cat tmp.json > cluster/node-$i.json
-   done
-   rm tmp.json
-   ```
-
-   (`cat` into the file rather than `mv`, so it keeps the owner-only mode `init` gave it: the
-   config holds the cluster's token.)
-
-4. **Start the nodes**, one terminal each (or add `&` to each line):
-
-   ```sh
-   ./target/release/leader0-node serve --config cluster/node-0.json
-   ./target/release/leader0-node serve --config cluster/node-1.json
-   ./target/release/leader0-node serve --config cluster/node-2.json
-   ```
-
-5. **Write five events and read them back.**
-
-   ```sh
-   ./target/release/leader0-node demo --cluster cluster/cluster.json --count 5
-   ```
-
-   ```text
-   seq 0 -> node 0 copies 2 nodes 0b11
-   seq 1 -> node 0 copies 2 nodes 0b11
-   seq 2 -> node 0 copies 2 nodes 0b101
-   seq 3 -> node 0 copies 2 nodes 0b101
-   seq 4 -> node 0 copies 2 nodes 0b101
-   ```
-
-   Every line is an acknowledgement: the batch went to node 0, and it was acknowledged once
-   **2 copies** were on disk. `nodes 0b101` is a bitmask of which nodes they were (0 and 2). The
-   third copy lands right after, in the background.
-
-   ```sh
-   ./target/release/leader0-node read --cluster cluster/cluster.json --limit 10
-   ```
-
-   You get the events as JSON, in event-time order. The demo writes them with descending event
-   times, so `event 4` comes first.
-
-6. **Kill a node, keep writing.** Stop node 0 with Ctrl-C, or `kill -9` it if you want it rough.
-   Then write through node 1:
-
-   ```sh
-   ./target/release/leader0-node demo --cluster cluster/cluster.json --count 3 --node 1
-   ```
-
-   ```text
-   seq 0 -> node 1 copies 2 nodes 0b110
-   seq 1 -> node 1 copies 2 nodes 0b110
-   seq 2 -> node 1 copies 2 nodes 0b110
-   ```
-
-   No election: nodes 1 and 2 hold the copies. Now start node 0 again and watch its log for a
-   line like this (the count depends on what it missed):
-
-   ```text
-   INFO leader0_cluster::node: repair pulled missing batches fetched=3
-   ```
-
-   It caught up from its peers by itself. Read from it and you'll see all 8 events:
-
-   ```sh
-   ./target/release/leader0-node read --cluster cluster/cluster.json --node 0 --limit 100
-   ```
-
-</Steps>
-
-## Now from code
-
-Here two collectors write the same AAPL trade feed, the way you'd run an A and a B feed handler.
-They overlap on `trade-1002`. The reader gets it once. Replace `YOUR-TOKEN` with the `token` from
-`cluster/cluster.json`.
-
-<Tabs syncKey="lang">
-<TabItem label="Rust">
-
-```toml
-# Cargo.toml
-[dependencies]
-leader0-client = { git = "https://github.com/aperiodic-io/leader0" }
-tokio = { version = "1", features = ["full"] }
-```
-
-```rust
-use leader0_client::{Client, Start};
-
-#[tokio::main]
-async fn main() -> leader0_client::Result<()> {
-    let nodes = ["tcp://127.0.0.1:7000", "tcp://127.0.0.1:7001", "tcp://127.0.0.1:7002"];
-    let client = Client::connect(&nodes, "YOUR-TOKEN")?;
-
-    // Collector A: (event time in µs, dedup id, payload)
-    let mut a = client.producer("nasdaq.aapl.trades", "collector-a");
-    a.send(now_us(), b"trade-1001", br#"{"px":227.15,"qty":100}"#);
-    a.send(now_us(), b"trade-1002", br#"{"px":227.16,"qty":300}"#);
-    a.sync().await?; // returns once every event sent so far is durable
-
-    // Collector B saw trade-1002 too.
-    let mut b = client.producer("nasdaq.aapl.trades", "collector-b");
-    b.send(now_us(), b"trade-1002", br#"{"px":227.16,"qty":300}"#);
-    b.send(now_us(), b"trade-1003", br#"{"px":227.14,"qty":200}"#);
-    b.sync().await?;
-
-    // A consumer group resumes from its last commit, or the beginning the first time.
-    let start = Start::Committed { or: Box::new(Start::Beginning) };
-    let mut reader = client.consumer("nasdaq.aapl.trades", "archiver", start).await?;
-    for event in reader.poll(1 << 20).await? {
-        println!("{}", String::from_utf8_lossy(&event.payload));
-    }
-    reader.commit().await?; // next run picks up from here, on any node
-    Ok(())
-}
-
-fn now_us() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_micros() as u64
-}
+docker run -d --name leader0 --user "$(id -u):$(id -g)" -v "$PWD/cluster:/data/cluster" \
+  -p 127.0.0.1:7000:7000 $IMG serve --config /data/cluster/node-0.json
 ```
 
 </TabItem>
-<TabItem label="Go">
+<TabItem label="Linux binary">
 
 ```sh
-go get github.com/aperiodic-io/leader0/clients/go   # Go 1.25 or later
+L=leader0-0.9.0-x86_64-unknown-linux-gnu   # or aarch64-unknown-linux-gnu
+curl -LO https://github.com/aperiodic-io/leader0/releases/download/v0.9.0/$L.tar.gz
+tar xzf $L.tar.gz
+./$L/leader0-node init --nodes 1 --dir ./cluster --segment-mb 64
+./$L/leader0-node serve --config cluster/node-0.json
 ```
 
-```go
-package main
+The node stays in this terminal. Use a new one for the next steps.
 
-import (
-	"context"
-	"fmt"
-	"time"
+</TabItem>
+</Tabs>
 
-	leader0 "github.com/aperiodic-io/leader0/clients/go"
-)
+`init` writes the node's config and `cluster/cluster.json`, which holds the node's address and
+a token. The scripts below read it. (`--segment-mb 64` keeps disk use small; the default is
+1 GiB segments.)
 
-func main() {
-	ctx := context.Background()
-	cl, err := leader0.Connect([]string{"tcp://127.0.0.1:7000", "tcp://127.0.0.1:7001", "tcp://127.0.0.1:7002"}, "YOUR-TOKEN")
-	if err != nil {
-		panic(err)
-	}
-	defer cl.Close()
+:::note
+One node keeps one copy of your data. It's enough to build against. For copies that survive a
+dead machine, run [three nodes](#three-nodes-and-kill-one).
+:::
 
-	now := func() uint64 { return uint64(time.Now().UnixMicro()) }
+## 2. Write a session
 
-	// Collector A: (event time in µs, dedup id, payload)
-	a := cl.Producer("nasdaq.aapl.trades", "collector-a")
-	a.Send(now(), []byte("trade-1001"), []byte(`{"px":227.15,"qty":100}`))
-	a.Send(now(), []byte("trade-1002"), []byte(`{"px":227.16,"qty":300}`))
-	if err := a.Sync(ctx); err != nil { // returns once every event sent so far is durable
-		panic(err)
-	}
+```sh
+python3 -m venv .venv && . .venv/bin/activate
+pip install leader0-client
+```
 
-	// Collector B saw trade-1002 too.
-	b := cl.Producer("nasdaq.aapl.trades", "collector-b")
-	b.Send(now(), []byte("trade-1002"), []byte(`{"px":227.16,"qty":300}`))
-	b.Send(now(), []byte("trade-1003"), []byte(`{"px":227.14,"qty":200}`))
-	if err := b.Sync(ctx); err != nil {
-		panic(err)
-	}
+Save this as `agent.py`. It stands in for your agent: one step a second, 20 steps, all to the
+session's own stream.
 
-	// A consumer group resumes from its last commit, or the beginning the first time.
-	c, err := cl.Consumer(ctx, "nasdaq.aapl.trades", "archiver", leader0.Committed(leader0.Beginning()))
-	if err != nil {
-		panic(err)
-	}
-	events, err := c.Poll(ctx, 1<<20)
-	if err != nil {
-		panic(err)
-	}
-	for _, e := range events {
-		fmt.Println(string(e.Payload))
-	}
-	if err := c.Commit(ctx); err != nil { // next run picks up from here, on any node
-		panic(err)
-	}
-}
+```python
+import json
+import sys
+import time
+
+from leader0_client import sync
+
+config = json.load(open("cluster/cluster.json"))
+stream = f"acme/sessions/{sys.argv[1]}"
+
+with sync.Client(config["nodes"], config["token"]) as client:
+    producer = client.producer(stream, "agent")
+    for n in range(1, 21):
+        step = {"step": n, "tool": "search", "result": f"page {n}"}
+        producer.send(time.time_ns() // 1000, f"step-{n}".encode(), json.dumps(step).encode())
+        producer.flush()
+        producer.sync()  # returns once the step is on disk
+        print("wrote step", n, flush=True)
+        time.sleep(1)
+```
+
+`send` takes the event's time in microseconds, an id for the step and the bytes. There's
+nothing to create first: the stream exists once something is written to it.
+
+## 3. Follow it live
+
+Save this as `follow.py`:
+
+```python
+import json
+import signal
+import sys
+import time
+
+from leader0_client import Start, sync
+
+signal.signal(signal.SIGINT, signal.SIG_DFL)  # Ctrl-C stops the reader at once
+config = json.load(open("cluster/cluster.json"))
+stream = f"acme/sessions/{sys.argv[1]}"
+group = sys.argv[2]  # the reader's name: its position is saved under it
+
+with sync.Client(config["nodes"], config["token"]) as client:
+    reader = client.consumer(stream, group, Start.COMMITTED_OR_BEGINNING)
+    while True:
+        events = reader.poll()
+        for event in events:
+            print(event.payload.decode(), flush=True)
+        if events:
+            reader.commit()
+        else:
+            time.sleep(0.1)
+```
+
+Start the agent in one terminal and the reader in another (`. .venv/bin/activate` in both):
+
+```sh
+python agent.py 42
+```
+
+```sh
+python follow.py 42 ui
+```
+
+```text
+{"step": 1, "tool": "search", "result": "page 1"}
+{"step": 2, "tool": "search", "result": "page 2"}
+{"step": 3, "tool": "search", "result": "page 3"}
+{"step": 4, "tool": "search", "result": "page 4"}
+```
+
+## 4. Kill the reader, resume, replay
+
+Press Ctrl-C in the reader's terminal. The agent keeps
+writing. Run the same command again and it carries on from the step after the last one it
+committed:
+
+```sh
+python follow.py 42 ui
+```
+
+```text
+{"step": 5, "tool": "search", "result": "page 5"}
+{"step": 6, "tool": "search", "result": "page 6"}
+{"step": 7, "tool": "search", "result": "page 7"}
+...
+```
+
+A reader commits after it has printed, so one killed between the two prints the last batch
+again.
+
+To replay the session, read it under a name that has no saved position:
+
+```sh
+python follow.py 42 audit
+```
+
+```text
+{"step": 1, "tool": "search", "result": "page 1"}
+{"step": 2, "tool": "search", "result": "page 2"}
+{"step": 3, "tool": "search", "result": "page 3"}
+...
+```
+
+## Three nodes, and kill one
+
+With three nodes, an append is acknowledged once 2 of them hold it on disk, and any node takes
+any write. There's no leader to elect when one dies.
+
+Remove the single node first (`docker rm -f leader0`, or Ctrl-C), then delete `cluster/`.
+
+<Tabs syncKey="node">
+<TabItem label="Docker">
+
+This uses the host's network, so it needs Docker on Linux.
+
+```sh
+IMG=ghcr.io/aperiodic-io/leader0:0.9.0
+mkdir cluster
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/cluster:/data/cluster" $IMG \
+  init --nodes 3 --dir /data/cluster --segment-mb 64
+
+for i in 0 1 2; do
+  docker run -d --name leader0-$i --network host --user "$(id -u):$(id -g)" \
+    -v "$PWD/cluster:/data/cluster" $IMG serve --config /data/cluster/node-$i.json
+done
+```
+
+</TabItem>
+<TabItem label="Linux binary">
+
+```sh
+./$L/leader0-node init --nodes 3 --dir ./cluster --segment-mb 64
+for i in 0 1 2; do
+  ./$L/leader0-node serve --config cluster/node-$i.json > node-$i.log 2>&1 &
+done
 ```
 
 </TabItem>
 </Tabs>
 
-```text
-{"px":227.15,"qty":100}
-{"px":227.16,"qty":300}
-{"px":227.14,"qty":200}
+The nodes listen on ports 7000 to 7002. Run `python agent.py 43` and `python follow.py 43 ui` as
+before. The client sends session 43 to node 0 first, so kill that one while the agent writes:
+
+<Tabs syncKey="node">
+<TabItem label="Docker">
+
+```sh
+docker kill leader0-0
 ```
 
-Three trades, not four. Run it a second time and you'll see only the new events, because
-`archiver` committed its position. Kill any node first and it still works: the client moves to
-another node and the cursor is valid there too.
+</TabItem>
+<TabItem label="Linux binary">
 
-:::caution[Skipped step 3?]
-Without `dedup_window_ms` you'll see `trade-1002` twice. Exact retries of one batch are always
-stored once. Catching the same event from two _different_ writers needs the window.
-:::
+```sh
+kill -9 %1
+```
 
-## What you just used
+</TabItem>
+</Tabs>
 
-- **Streams and writers.** `nasdaq.aapl.trades` is a stream. `collector-a` and `collector-b` are
-  two writers on it, each with its own ordered log. See [Streams, writers and events](/concepts/streams).
-- **Acks.** `sync` returned once two nodes in different failure domains held each batch. See
-  [What an ack means](/concepts/durability).
-- **Deduplication** by the dedup id you gave each event. See [Deduplication](/concepts/dedup).
-- **Consumer groups and cursors** that work on any node. See [Reading](/concepts/reading).
-- **Repair**, which brought the restarted node back up to date. See
-  [How a cluster works without a leader](/concepts/leaderless).
+The agent writes all 20 steps and the reader prints all 20. The client moved to another node by
+itself.
 
-Next: wire up real feed handlers with [A/B feed handlers](/guides/redundant-collectors), or read
-[Run a cluster](/operate/cluster) before you put it on real hardware.
+Start node 0 again (`docker start leader0-0`, or its `serve` command). It copies what it missed
+from the other two, and its log says so (the count depends on how long it was down):
+
+```text
+INFO leader0_cluster::node: repair pulled missing batches fetched=28
+```
+
+## Next
+
+- [One stream per agent session](/use-cases/agent-sessions): retried steps, resuming an agent,
+  showing a session in a browser, tokens per tenant, retention and export.
+- Market data: [Capture and store exchange market data](/use-cases/capture-exchange-market-data)
+  and [A/B feed handlers](/guides/redundant-collectors).
+- The SDKs: [Python](/guides/python), [Rust](/guides/rust), [Go](/guides/go),
+  [TypeScript](/guides/typescript), [C and C++](/guides/c-cpp).
+- Real hardware: [Run a cluster](/operate/cluster).
