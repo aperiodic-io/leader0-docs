@@ -3,7 +3,11 @@ title: Export as an Iceberg table
 description: Write chosen streams to an object store as an Apache Iceberg v2 table, how a node finds the table again, what it guarantees and doesn't, and how to read it from DuckDB, Spark, Trino and DataFusion.
 ---
 
-A node can write its [export](/operate/retention#export-to-parquet-delta-and-iceberg) as an
+:::caution
+Not in 0.9.0: the release exports Delta Lake only and refuses `export.format`.
+:::
+
+A node can write its [export](/operate/retention#export-to-parquet-and-delta) as an
 [Apache Iceberg](https://iceberg.apache.org) v2 table instead of a Delta Lake table. The rows
 are the same as Delta's and the same keys choose them; what changes is the metadata that engines
 read.
@@ -33,7 +37,7 @@ Add `format` to the node's `export` section, and mark the classes to export as f
 Every other `export` key, and `streams.*.export`, does what it does for Delta: how often a pass
 runs, file sizes, the dedup window, `hour`, `key` and `columns`, `compact_files`,
 `compact_grace_ms`, and `remote_retention_ms` on the class. Read them in
-[Export to Parquet, Delta and Iceberg](/operate/retention#export-to-parquet-delta-and-iceberg).
+[Export to Parquet and Delta](/operate/retention#export-to-parquet-and-delta).
 Three differences:
 
 - `checkpoint_interval` has no effect: an Iceberg table has no log to checkpoint.

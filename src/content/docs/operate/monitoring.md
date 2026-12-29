@@ -132,24 +132,24 @@ with `object_store.upload_bytes_per_sec`, `leader0_upload_waited_seconds_total` 
 ### Repair
 
 Every node follows each peer's log and fetches what it lacks
-([Architecture](https://github.com/aperiodic-io/leader0/blob/main/docs/ARCHITECTURE.md)). These
+([Architecture](https://github.com/aperiodic-io/leader0/blob/v0.9.0/docs/ARCHITECTURE.md)). These
 show what that costs:
 
-| Metric                                      | Meaning                                                                                                                                                     |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `leader0_repair_pass_seconds`               | Histogram of completed repair passes, failed ones included. A caught-up pass is cheap; a long one means this node has a backlog.                            |
-| `leader0_peer_requests_total{kind}`         | This node's requests to peers: `Placement`, `Inventory` (one per page) and `FetchLog`. Failed ones count.                                                   |
-| `leader0_inventory_frontiers_total`         | Log frontiers decoded from peers' inventory pages, repeats included.                                                                                        |
-| `leader0_inventory_frontiers_dropped_total` | Of those, frontiers skipped because this node doesn't hold the stream.                                                                                      |
-| `leader0_repair_resent_total`               | Batches a repair pass sent a peer again because the peer hadn't confirmed them. A pass sends at most about 64 MiB, so a large backlog takes several passes. |
-| `leader0_repair_fetched_bytes_total{peer}`  | Bytes this node fetched from each peer to fill its own logs.                                                                                                |
+| Metric                                      | Meaning                                                                                                                                            |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `leader0_repair_pass_seconds`               | Histogram of completed repair passes, failed ones included. A caught-up pass is cheap; a long one means this node has a backlog.                   |
+| `leader0_peer_requests_total{kind}`         | This node's requests to peers: `Placement`, `Inventory` (one per page) and `FetchLog`. Failed ones count.                                          |
+| `leader0_inventory_frontiers_total`         | Log frontiers decoded from peers' inventory pages, repeats included.                                                                               |
+| `leader0_inventory_frontiers_dropped_total` | Of those, frontiers skipped because this node doesn't hold the stream.                                                                             |
+| `leader0_repair_resent_total`               | Batches a repair pass sent a peer again because the peer hadn't confirmed them. A pass sends at most 256, so a large backlog takes several passes. |
+| `leader0_repair_fetched_bytes_total{peer}`  | Bytes this node fetched from each peer to fill its own logs.                                                                                       |
 
 ### Export
 
-With an [`export`](/operate/retention#export-to-parquet-delta-and-iceberg) section configured, a node
+With an [`export`](/operate/retention#export-to-parquet-and-delta) section configured, a node
 reports its passes: `leader0_export_rows_total`, `leader0_export_files_total`,
 `leader0_export_commits_total`, `leader0_export_removed_files_total`,
-`leader0_export_compactions_total` and `leader0_export_checkpoints_total` (Delta only) count
+`leader0_export_compactions_total` and `leader0_export_checkpoints_total` count
 what it wrote.
 `leader0_export_failures_total` counts passes that failed (the log says why), and
 `leader0_export_lag_seconds` is how long the oldest event waiting to be exported has waited (0:

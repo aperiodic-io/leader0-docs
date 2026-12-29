@@ -101,10 +101,10 @@ object store, and alert on `leader0_archive_lag_seconds`. Appends never wait for
 | Latest instrument data   | `latest` on the compacted stream                                                                        |
 
 If you'd rather not run an archiver, the clustered node can export chosen streams to a Delta Lake
-or Iceberg table of Parquet files in your object store, partitioned by stream and day. Each row carries the event's
+table of Parquet files in your object store, partitioned by stream and day. Each row carries the event's
 stream, writer, sequence, event time, accept time, dedup id and payload, and DuckDB, Spark, Trino
 and DataFusion read the table without a leader0 decoder. Its configuration is in
-[retention](/operate/retention#export-to-parquet-delta-and-iceberg).
+[retention](/operate/retention#export-to-parquet-and-delta).
 
 ## How much hardware
 
@@ -130,8 +130,8 @@ for good and stays readable through any node.
 
 ### Can I query captured ticks with SQL?
 
-Yes, through the Parquet export, as a Delta Lake or an Iceberg table: DuckDB (`delta_scan` or
-`iceberg_scan`), Spark, Trino and DataFusion read the table directly. Or point your archiver's Parquet output at the same engines.
+Yes, through the Parquet export, as a Delta Lake table: DuckDB (`delta_scan`),
+Spark, Trino and DataFusion read the table directly. Or point your archiver's Parquet output at the same engines.
 
 ### What if one feed handler drops out?
 
@@ -142,6 +142,6 @@ message both received is stored once. See
 ## Sources
 
 - leader0, [README](https://github.com/aperiodic-io/leader0) (tiering and the Parquet export to Delta
-  Lake or Iceberg), [Retention and stream classes](/operate/retention), [Reading](/concepts/reading)
+  Lake), [Retention and stream classes](/operate/retention), [Reading](/concepts/reading)
   and [Go SDK](/guides/go).
 - [Market-data broker benchmark](https://github.com/aperiodic-io/market-message-broker-benchmarks).
