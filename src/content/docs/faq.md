@@ -40,7 +40,7 @@ it, and isn't full Kafka compatibility. See [the Kafka listener](/operate/kafka-
 ## Which languages?
 
 Rust, Go, Python, C and C++, all open source. TypeScript for Node.js and Bun builds from the repository; an npm
-package is planned. [Talk to us](https://aperiodic.io/contact) if you need another one.
+package is planned. [Talk to us](https://leader0.com/contact) if you need another one.
 
 ## What's open source, and will it stay that way?
 

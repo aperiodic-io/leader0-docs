@@ -197,3 +197,13 @@ h4,
   position: absolute;
   inset: 0;
 }
+
+.l0-count {
+  margin-top: 2rem;
+  color: var(--sl-color-gray-3);
+  font-size: var(--sl-text-xs);
+}
+
+.l0-count a {
+  color: inherit;
+}

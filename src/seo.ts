@@ -6,7 +6,7 @@ export const BASE = '/leader0-docs';
 
 export const SITE_URL = `${SITE}${BASE}`;
 export const LEADER0_URL = 'https://leader0.com';
-export const CONTACT_URL = 'https://aperiodic.io/contact';
+export const CONTACT_URL = `${LEADER0_URL}/contact`;
 export const REPO_URL = 'https://github.com/aperiodic-io/leader0';
 export const DOCS_REPO_URL = 'https://github.com/aperiodic-io/leader0-docs';
 

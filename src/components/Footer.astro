@@ -1,0 +1,13 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro';
+---
+
+<Default />
+<p class="l0-count">
+  We count visits without cookies.{' '}
+  <a href="?analytics=off">Stop counting mine</a>
+</p>
+
+<script>
+  import '~/track';
+</script>
