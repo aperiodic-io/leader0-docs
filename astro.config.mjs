@@ -5,7 +5,7 @@ import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
 
 import { baseLinks } from './src/base-links.mjs';
-import { BASE, DOCS_REPO_URL, LEADER0_URL, REPO_URL, SITE } from './src/seo.ts';
+import { BASE, DOCS_REPO_URL, LEADER0_URL, SITE } from './src/seo.ts';
 
 export default defineConfig({
   site: SITE,
@@ -19,10 +19,35 @@ export default defineConfig({
         'Docs for leader0, the leaderless message broker for AI agent sessions and market data.',
       logo: { src: './src/assets/mark.svg', replacesTitle: false },
       favicon: '/favicon.svg',
-      social: [{ icon: 'github', label: 'GitHub', href: REPO_URL }],
       editLink: { baseUrl: `${DOCS_REPO_URL}/edit/main/` },
       lastUpdated: true,
       customCss: ['./src/styles/docs.css'],
+      expressiveCode: {
+        themes: ['vesper', 'min-light'],
+        // Vesper's mint becomes grey: orange is the only signal colour.
+        customizeTheme: (theme) => {
+          for (const { settings } of theme.settings)
+            if (settings.foreground?.toLowerCase() === '#99ffe4')
+              settings.foreground = '#c4c2bd';
+          return theme;
+        },
+        // Commands wrap, and lose the drawn terminal window.
+        defaultProps: {
+          overridesByLang: { 'sh,bash': { frame: 'none', wrap: true } },
+        },
+        styleOverrides: {
+          borderRadius: '4px',
+          borderColor: 'var(--sl-color-hairline-light)',
+          codeBackground: 'var(--l0-soft)',
+          frames: {
+            shadowColor: 'transparent',
+            editorTabBarBackground: 'var(--l0-soft)',
+            editorActiveTabBackground: 'var(--l0-soft)',
+            editorActiveTabIndicatorTopColor: 'transparent',
+            editorActiveTabIndicatorBottomColor: 'transparent',
+          },
+        },
+      },
       // Each page's card and JSON-LD.
       routeMiddleware: './src/components/route-data.ts',
       head: [
@@ -41,12 +66,14 @@ export default defineConfig({
           tag: 'link',
           attrs: {
             rel: 'stylesheet',
-            href: 'https://fonts.googleapis.com/css2?family=Outfit:wght@400..600&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap',
+            href: 'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap',
           },
         },
       ],
       components: {
         PageTitle: './src/components/PageTitle.astro',
+        SocialIcons: './src/components/HeaderLinks.astro',
+        ThemeProvider: './src/components/ThemeProvider.astro',
       },
       plugins: [
         starlightLinksValidator(),

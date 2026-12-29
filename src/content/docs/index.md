@@ -6,13 +6,18 @@ description: A durable message broker with no leader to fail over, run on your o
 leader0 is a durable message broker that you run on your own servers. It has no leader to fail
 over. It's written in Rust and open source (Apache-2.0).
 
-- **AI agents:** each session gets its own stream. Your agent appends every step, your UI follows
-  it live, and a restarted worker reads it to find where it was. See
-  [One stream per agent session](/use-cases/agent-sessions).
-- **Market data:** feed handlers append ticks, and strategies and archivers read them. See
-  [Capture and store exchange market data](/use-cases/capture-exchange-market-data).
+<div class="l0-cards">
 
-[Run the quickstart](/quickstart): one node, Python, nothing to build.
+- [Quickstart](/quickstart)<br />
+  One node, Python, nothing to build. Write a session, follow it, kill the reader and resume.
+- [AI agent sessions](/use-cases/agent-sessions)<br />
+  One stream per session: the UI follows it live, and a restarted worker reads where it was.
+- [Market data](/use-cases/capture-exchange-market-data)<br />
+  Feed handlers append ticks. Strategies and archivers read them live or replay them.
+- [Is it a good fit?](/fit)<br />
+  When to pick leader0, and when Redis Streams, Postgres, S2 or Kafka is the better choice.
+
+</div>
 
 ## How it works
 
@@ -33,8 +38,6 @@ leader0 also has [compacted streams](/concepts/compacted), stream delete and lis
 binary and as the image `ghcr.io/aperiodic-io/leader0`, and [Run a cluster](/operate/cluster)
 covers Kubernetes and systemd.
 
-It doesn't replace every Kafka workload. See [Is leader0 a good fit?](/fit).
-
 These docs cover leader0's broker. [leader0.com](https://leader0.com) also has Logs, Router and
 Sandbox.
 
@@ -42,8 +45,6 @@ Sandbox.
 
 | You want to                                   | Read                                                                           |
 | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| Try it                                        | [Quickstart](/quickstart)                                                      |
-| Record agent sessions                         | [One stream per agent session](/use-cases/agent-sessions)                      |
 | Run two feed handlers without double-counting | [A/B feed handlers](/guides/redundant-collectors)                              |
 | Understand what an ack promises               | [What an ack means](/concepts/durability)                                      |
 | Write code                                    | [Python](/guides/python), [Rust](/guides/rust) or [Go](/guides/go)             |

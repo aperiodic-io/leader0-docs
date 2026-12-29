@@ -1,0 +1,10 @@
+---
+import Default from '@astrojs/starlight/components/ThemeProvider.astro';
+---
+
+{/* Dark until the reader picks another theme, as leader0.com is. */}
+<script is:inline>
+  localStorage.getItem('starlight-theme') ??
+    localStorage.setItem('starlight-theme', 'dark');
+</script>
+<Default />
