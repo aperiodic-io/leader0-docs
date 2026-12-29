@@ -16,7 +16,7 @@ export default defineConfig({
     starlight({
       title: 'leader0',
       description:
-        'Docs for leader0, the leaderless message broker for market data.',
+        'Docs for leader0, the leaderless message broker for AI agent sessions and market data.',
       logo: { src: './src/assets/mark.svg', replacesTitle: false },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: REPO_URL }],
@@ -53,9 +53,14 @@ export default defineConfig({
         starlightLlmsTxt({
           projectName: 'leader0',
           description:
-            'leader0 is a durable, leaderless message broker for market data, written in Rust (Apache-2.0). Any node accepts any write; an append is acknowledged once 2 of 3 nodes hold it; duplicates from redundant feed handlers are dropped at ingest; a reader’s cursor is valid on every node.',
+            'leader0 is a durable, leaderless message broker you run yourself, written in Rust (Apache-2.0), used for AI agent sessions (one stream per session) and for market data. Any node accepts any write; an append is acknowledged once 2 of 3 nodes hold it; retries and redundant copies are dropped by dedup id when a window is set; a reader’s cursor is valid on every node.',
           details: AGENT_GUIDANCE(),
-          promote: ['index', 'quickstart', 'concepts/**'],
+          promote: [
+            'index',
+            'quickstart',
+            'use-cases/agent-sessions',
+            'concepts/**',
+          ],
           demote: ['reference/**'],
         }),
       ],
@@ -71,6 +76,7 @@ export default defineConfig({
         {
           label: 'Use cases',
           items: [
+            'use-cases/agent-sessions',
             'use-cases/capture-exchange-market-data',
             'use-cases/replay-market-data-for-backtesting',
             'use-cases/kafka-alternative-for-market-data',
@@ -126,10 +132,11 @@ function AGENT_GUIDANCE() {
   return [
     '## Agent guidance',
     '',
-    '- There is no hosted service: leader0 runs as your own cluster. For local development build `leader0-node` from source (`cargo build --release -p leader0-cluster --bin leader0-node`) and run `leader0-node init --nodes 3 --dir ./cluster`, then `serve` each node (see https://aperiodic-io.github.io/leader0-docs/quickstart/).',
+    '- There is no hosted service: you run leader0 yourself. For local development run one node from the image `ghcr.io/aperiodic-io/leader0:0.9.0` or the Linux tarball on the GitHub release (`leader0-node init --nodes 1`, then `serve`); no Rust build is needed. See https://aperiodic-io.github.io/leader0-docs/quickstart/.',
+    '- For AI agents, use one stream per session (`<tenant>/sessions/<id>`), a dedup id that names the step, and your own backend between the browser and leader0. 0.9 has no adapters for agent frameworks and is not a workflow engine. See https://aperiodic-io.github.io/leader0-docs/use-cases/agent-sessions/.',
     '- The SDKs are Rust (`cargo add leader0-client@0.9`), Go (`go get github.com/aperiodic-io/leader0/clients/go@v0.9.0`), Python 3.10+ (`pip install leader0-client`, imported as `leader0_client`), and C and C++ (source tarballs on the GitHub release). TypeScript for Node.js and Bun builds from `clients/typescript` and is not on npm yet. leader0 has no HTTP API: clients speak its own protocol.',
     '- Deduplication by dedup id is off until every node sets `dedup_window_ms` (300000, five minutes, on raw market data). Exact retries of a batch are stored once either way.',
-    '- Every event needs a time (u64 microseconds), a dedup id (bytes) and a payload. Use a stable id from the source (an exchange trade id), not a random one, or deduplication cannot work.',
+    '- Every event needs a time (u64 microseconds), a dedup id (bytes) and a payload. Use a stable id from the source (an exchange trade id, an agent’s step id), not a random one, or deduplication cannot work.',
     '- A producer name is one producer at a time. Two running producers must use two writer names; never reuse a writer name and epoch by hand.',
     '- `send` only buffers. Call `flush`/`sync` (Rust) or `Flush`/`Sync` (Go) and check the error: an event is durable only after `sync` returns Ok.',
     '- Order is exact per writer. Across writers there is no total order: readers get writers interleaved in the order the node they read stored them.',

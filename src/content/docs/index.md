@@ -1,73 +1,54 @@
 ---
 title: What is leader0?
-description: A durable message broker for market data with no leader to fail over. Here's what it does, who it's for and where to start.
+description: A durable message broker with no leader to fail over, run on your own servers. For AI agent sessions and for market data.
 ---
 
-leader0 is a message broker for market data. Your feed handlers append ticks, your strategies
-and archivers read them, and nothing changes under either of them when a node dies.
+leader0 is a durable message broker that you run on your own servers. It has no leader to fail
+over. It's written in Rust and open source (Apache-2.0).
 
-It's written in Rust, it's open source (Apache-2.0), and we built it at
-[Aperiodic](https://aperiodic.io) for our own market-data pipelines. It's developed in the
-[public repository](https://github.com/aperiodic-io/leader0), which takes pull requests.
+- **AI agents:** each session gets its own stream. Your agent appends every step, your UI follows
+  it live, and a restarted worker reads it to find where it was. See
+  [One stream per agent session](/use-cases/agent-sessions).
+- **Market data:** feed handlers append ticks, and strategies and archivers read them. See
+  [Capture and store exchange market data](/use-cases/capture-exchange-market-data).
 
-## The short version
+[Run the quickstart](/quickstart): one node, Python, nothing to build.
+
+## How it works
 
 - **Any node takes any write.** There is no partition leader. A client sends a batch to whichever
-  node answers. That node writes it to its own disk and copies it to peers at the same time.
+  node answers.
 - **An ack means it's on disk twice.** By default an append is acknowledged once 2 of its 3 nodes
   hold it, each in a different failure domain.
-- **Duplicates are dropped at the front door.** Run two collectors on the same exchange feed and
-  give each tick its exchange id. With a dedup window turned on, leader0 keeps one copy.
-- **A reader's position works on every node.** Commit it, crash, reconnect to a different node
-  and carry on where you left off.
-- **No partitions.** Each writer has its own exactly ordered log, and streams are cheap, so a hot
-  symbol never needs a repartition.
+- **Retries can be dropped.** Give each event an id and set a dedup window, and leader0 keeps one
+  copy.
+- **A reader's position works on every node.** Commit it, crash, reconnect to another node and
+  carry on.
+- **No partitions.** Streams are cheap, so a session or a symbol can have its own. Each writer's
+  events stay in exact order.
 
-```text
- collector A ─┐                          ┌─► strategy
-              ├─► any node ─► 2 of 3 ack ├─► archiver
- collector B ─┘   (dedup)                └─► backtest replay
-```
+leader0 also has [compacted streams](/concepts/compacted), stream delete and listing,
+[adding and removing nodes while running](/operate/scaling),
+[rolling upgrades](/operate/upgrades) and [export to Parquet](/operate/retention). It ships as a
+binary and as the image `ghcr.io/aperiodic-io/leader0`, and [Run a cluster](/operate/cluster)
+covers Kubernetes and systemd.
 
-## What else is in the box
+It doesn't replace every Kafka workload. See [Is leader0 a good fit?](/fit).
 
-- **Compacted streams** that keep the newest value of every key. See
-  [Compacted streams](/concepts/compacted).
-- **Stream delete and listing.** Delete a stream on every node, and list stream names by prefix
-  through any node. See [Streams, writers and events](/concepts/streams).
-- **Lots of streams.** A stream nobody uses leaves RAM for a summary on disk and comes back
-  unchanged when it's used again.
-- **Clusters that change while they run.** Add or remove nodes and streams move by themselves.
-  See [Scaling](/operate/scaling).
-- **Rolling upgrades.** A node of a new release serves next to nodes of the one before it, and
-  refuses data formats it doesn't know instead of misreading them. See
-  [Upgrades and rollbacks](/operate/upgrades).
-- **Deployment.** One binary and a JSON config per node, or the container image
-  `ghcr.io/aperiodic-io/leader0`. [Run a cluster](/operate/cluster) covers Kubernetes
-  (a StatefulSet) and systemd.
-
-## Who it's for
-
-Engineers who run feed handlers, tick stores and the plumbing in between: at trading firms,
-market makers and market-data vendors. If you run Kafka or Redpanda today and spend
-your time on partition counts, rebalances, consumer-side dedup or failover pauses in the middle
-of a burst, leader0 is built for you.
-
-It is not a general-purpose replacement for every Kafka workload. See
-[Is leader0 a good fit?](/fit) for the honest list.
+These docs cover leader0's broker. [leader0.com](https://leader0.com) also has Logs, Router and
+Sandbox.
 
 ## Where to go next
 
-| You want to                                        | Read                                                                              |
-| -------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Run a 3-node cluster on one machine in ten minutes | [Quickstart](/quickstart)                                                         |
-| Know if it fits your system                        | [Is leader0 a good fit?](/fit)                                                    |
-| Understand what an ack really promises             | [What an ack means](/concepts/durability)                                         |
-| Run two feed handlers without double-counting      | [A/B feed handlers](/guides/redundant-collectors)                                 |
-| Build a tick-capture pipeline                      | [Capture and store exchange market data](/use-cases/capture-exchange-market-data) |
-| Write code                                         | [Rust SDK](/guides/rust) or [Go SDK](/guides/go)                                  |
-| See numbers against Kafka, Redpanda and NATS       | [Benchmarks](https://github.com/aperiodic-io/market-message-broker-benchmarks)    |
-| Put it in production                               | [Run a cluster](/operate/cluster)                                                 |
+| You want to                                   | Read                                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------------------ |
+| Try it                                        | [Quickstart](/quickstart)                                                      |
+| Record agent sessions                         | [One stream per agent session](/use-cases/agent-sessions)                      |
+| Run two feed handlers without double-counting | [A/B feed handlers](/guides/redundant-collectors)                              |
+| Understand what an ack promises               | [What an ack means](/concepts/durability)                                      |
+| Write code                                    | [Python](/guides/python), [Rust](/guides/rust) or [Go](/guides/go)             |
+| See numbers against Kafka, Redpanda and NATS  | [Benchmarks](https://github.com/aperiodic-io/market-message-broker-benchmarks) |
+| Put it in production                          | [Run a cluster](/operate/cluster)                                              |
 
 :::tip[Using a coding agent?]
 Point it at [`/llms.txt`](/llms.txt) (or `/llms-full.txt` for everything in one file). Every page

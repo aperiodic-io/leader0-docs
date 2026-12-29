@@ -109,8 +109,8 @@ Redpanda (19.5 ms) and Kafka (34.2 ms).
 
 ### Can I try leader0 next to Kafka?
 
-Yes. The [quickstart](/quickstart) runs a three-node cluster on one machine in about ten
-minutes. Point a second feed handler at it and compare.
+Yes. The [quickstart](/quickstart#three-nodes-and-kill-one) runs a three-node cluster on one
+machine. Point a second feed handler at it and compare.
 
 ## Sources
 
