@@ -206,8 +206,8 @@ owner.told().await; // optional, best effort (0.5 s at most): readers on every n
 - `owner.current()` asks whether this owner still holds the stream, without fencing anyone.
   `client.delete_owned(stream, owner.epoch())` deletes it, unless a newer owner took over.
 
-0.9.0 doesn't stop a plain producer from writing to an owned stream, so give owned streams names
-that no plain producer uses.
+  0.9.0 doesn't stop a plain producer from writing to an owned stream, so give owned streams names
+  that no plain producer uses.
 
 The single-node `leader0-node-community` serves owned streams too, with the same fencing but no
 failover.
