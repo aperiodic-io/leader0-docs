@@ -25,7 +25,7 @@ Each release has a Linux tarball with `leader0-node`, `leader0-<version>-x86_64-
 its `SHA256SUMS`. Or build it once in CI and cache it:
 
 ```sh
-git clone https://github.com/aperiodic-io/leader0
+git clone --branch v0.9.0 https://github.com/aperiodic-io/leader0
 cd leader0
 cargo build --release -p leader0-cluster --bin leader0-node
 # -> target/release/leader0-node

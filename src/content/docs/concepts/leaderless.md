@@ -64,9 +64,8 @@ and the third never landed. Repair closes those gaps.
   that changed since. Writer logs are append-only, so "how far does each node have this log" is
   enough to know what's missing; there are no Merkle trees.
 - It runs every `repair_interval_ms` (default 1,000 ms).
-- A node also sends a peer again the batches it sent whose replies never came back. A pass rotates
-  past a log the peer refuses for good, so one such log can't hold up the rest, and stops at a
-  bounded number of batches or about 64 MiB. The next pass goes on from there.
+- A node also sends a peer again the batches it sent whose replies never came back, at most 256
+  a pass.
 - A node that restarts, or comes back empty, pulls everything it lacks. In testing, a node killed
   with `kill -9` and restarted logged `repair pulled missing batches` and served every event
   written while it was down.
@@ -87,9 +86,7 @@ In a 3-node cluster with three failure domains, every node holds every stream.
 To add or remove nodes, give every node a new list with `leader0-node place`. Lists are
 versioned, a node that missed the command picks up the newest from a peer, and streams then move
 by themselves. A node that stops being one of a stream's nodes asks each of its new nodes which of its batches
-they lack, hands those over, and only then gives the stream up. Under write caching, a node
-answering that question syncs before it answers (see
-[What an ack means](/concepts/durability)). See [Scaling](/operate/scaling).
+they lack, hands those over, and only then gives the stream up. See [Scaling](/operate/scaling).
 
 ## The control plane, off the data path
 
@@ -121,8 +118,6 @@ In return it guarantees:
 - Exact retries are idempotent on any node.
 - A writer name is one producer at a time: a node takes no batch from an older epoch of a writer
   once it holds a newer one.
-- A node whose own write fails after it has fanned a batch out takes no more writes until it
-  restarts, so peers never count on a copy it doesn't have.
 - A batch whose ack was `Unknown` may still exist; the client retries the same bytes and repair
   spreads whatever copies exist.
 
@@ -154,4 +149,4 @@ or settle this beyond the majority rule above, so avoiding it is the writer's jo
   or you act.
 
 The full design, with the models and tests behind each rule, is in
-[ARCHITECTURE.md](https://github.com/aperiodic-io/leader0/blob/main/docs/ARCHITECTURE.md).
+[ARCHITECTURE.md](https://github.com/aperiodic-io/leader0/blob/v0.9.0/docs/ARCHITECTURE.md).

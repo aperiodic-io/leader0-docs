@@ -70,17 +70,17 @@ The [Python](/guides/python) and [TypeScript](/guides/typescript) clients name t
 ### Refused
 
 A node said no and nothing of the batch is stored, for example because its token may not write to
-the stream, because the stream was deleted after the producer was created, or because a node
-has promised the stream to an [owner](/guides/rust) (plain writers are refused from then on, with a
-bare rejection, until the stream is deleted), or because a node holds a newer epoch of the
-writer, which another producer under the same name took with a clock ahead of yours. The producer
-carries on in a new epoch of its writer. After a bare rejection it asks the stream's nodes for
-the newest epoch they hold of the writer and starts above it, so a clock that ran ahead refuses
-you once, not until your own clock catches up. Batches you'd already sent after
-the refused one are reported refused too, even if a node stored them: they sit past a gap in the
-old epoch, and no reader reads them.
+the stream, because the stream was deleted after the producer was created, or because a node holds
+a newer epoch of the writer, which another producer under the same name took. Batches you'd
+already sent after the refused one are reported refused too, even if a node stored them: they sit
+past a gap in the old epoch, and no reader reads them.
 
-**What to do:** find out why (a token that may not write, or an owned stream, refuses the next batch too), then send
+What the producer does next depends on the language. In Rust and Go it carries on in a new epoch
+of its writer, taken from its clock: if the newer epoch came from a clock ahead of yours, it's
+refused again until your clock catches up. In Python, TypeScript, C and C++ the producer is
+finished: every later `flush` fails, so open a new one.
+
+**What to do:** find out why (a token that may not write refuses the next batch too), then send
 those events again if you still may. Reusing the same dedup ids is fine: a copy stranded past the gap
 is never read, and the nodes forget its ids once the writer's new epoch arrives.
 
@@ -88,7 +88,8 @@ is never read, and the nodes forget its ids once the writer's new epoch arrives.
 
 An earlier attempt of this batch got no clear answer, and then the batch was refused. That
 earlier attempt may have been stored. Batches sent after it in the same epoch get the same error.
-The SDK doesn't send them again and moves to a new epoch.
+The SDK doesn't send them again. Rust and Go move to a new epoch; in the other languages, open a new
+producer.
 
 **What to do:** decide what hurts more, a gap or a duplicate. If the stream has a dedup window
 and you resend under the same dedup ids within it, a copy that did make it is dropped by the
