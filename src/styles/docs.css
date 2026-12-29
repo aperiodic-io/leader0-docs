@@ -1,70 +1,164 @@
-/* The docs in the landing page's colours: grey cable, one orange signal, Outfit and Geist. */
+/* leader0.com's look: near-black paper, hairlines, one orange signal, Geist. */
 :root {
   --sl-font: 'Geist', 'Helvetica Neue', Arial, sans-serif;
   --sl-font-mono:
     'Geist Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  --sl-content-width: 48rem;
+  --sl-content-width: 46rem;
+  --sl-text-h1: 2.5rem;
+  --sl-text-h2: 1.5rem;
+  --sl-text-h3: 1.1875rem;
+  --sl-text-h4: 1rem;
+  --sl-line-height: 1.65;
+  --sl-color-bg-nav: var(--sl-color-bg);
+  --sl-color-bg-sidebar: var(--sl-color-bg);
+  --sl-color-bg-inline-code: var(--l0-soft);
 }
 
 :root[data-theme='dark'] {
+  --l0-soft: #141416;
   --sl-color-accent-low: #2b1b14;
   --sl-color-accent: #e9754d;
-  --sl-color-accent-high: #f6b89f;
+  --sl-color-accent-high: #f08a62;
   --sl-color-white: #ecebe7;
   --sl-color-gray-1: #e2e1dd;
-  --sl-color-gray-2: #b9b7b2;
+  --sl-color-gray-2: #c4c2bd;
   --sl-color-gray-3: #9a9893;
-  --sl-color-gray-4: #5f5e5b;
+  --sl-color-gray-4: #6d6c69;
   --sl-color-gray-5: #3a3a3e;
-  --sl-color-gray-6: #1b1b1e;
+  --sl-color-gray-6: #26262a;
   --sl-color-black: #0d0d0e;
+  --sl-color-hairline-light: #26262a;
 }
 
 :root[data-theme='light'] {
+  --l0-soft: #f6f5f3;
   --sl-color-accent-low: #fbe2d8;
-  --sl-color-accent: #c4542d;
+  --sl-color-accent: #b84a25;
   --sl-color-accent-high: #6e2a12;
+  --sl-color-white: #17171a;
+  --sl-color-gray-1: #26262a;
+  --sl-color-gray-2: #3a3a3e;
+  --sl-color-gray-3: #5f5e5b;
+  --sl-color-gray-5: #c9c7c2;
+  --sl-color-gray-6: #e6e4df;
+  --sl-color-gray-7: #f6f5f3;
 }
 
 h1,
 h2,
 h3,
+h4,
 .site-title {
-  font-family: 'Outfit', 'Avenir Next', Arial, sans-serif;
-  letter-spacing: -0.01em;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
-.site-title {
+.sl-markdown-content h2 {
+  margin-top: 3rem;
+}
+
+.sl-markdown-content a:not(:hover) {
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.sl-markdown-content a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.site-title,
+.site-title:hover {
+  gap: 0.6rem;
+  color: var(--sl-color-white);
+  font-size: 1.125rem;
+}
+
+.site-title img {
+  height: 1.375rem;
+}
+
+/* The page you are on: an orange rule on the group's line, never a filled block. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover {
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 2px 0 var(--sl-color-accent);
+  color: var(--sl-color-white);
+  font-weight: 500;
+}
+
+.sidebar-content .group-label .large {
+  font-size: var(--sl-text-sm);
+  font-weight: 500;
+}
+
+.right-sidebar h2 {
+  font-size: var(--sl-text-sm);
+}
+
+.starlight-aside {
+  border: 1px solid var(--sl-color-hairline-light);
+  border-inline-start: 2px solid var(--sl-color-asides-border);
+  border-radius: 4px;
+  background: var(--l0-soft);
+}
+
+.starlight-aside--note,
+.starlight-aside--tip {
+  --sl-color-asides-text-accent: var(--sl-color-white);
+  --sl-color-asides-border: var(--sl-color-accent);
+}
+
+.starlight-aside__title {
+  font-size: var(--sl-text-base);
+  font-weight: 500;
+}
+
+.social-icons a,
+.mobile-preferences a {
+  color: var(--sl-color-gray-2);
+  font-size: var(--sl-text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.social-icons a:hover,
+.mobile-preferences a:hover {
+  color: var(--sl-color-white);
+}
+
+.social-icons a.l0-button,
+.mobile-preferences a.l0-button {
+  border-radius: 4px;
+  padding: 0.4rem 0.75rem;
+  background: var(--sl-color-white);
+  color: var(--sl-color-black);
   font-weight: 500;
 }
 
 .l0-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
+  display: grid;
+  gap: 1rem;
 }
 
 .l0-page-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.25rem 1.25rem;
   font-size: var(--sl-text-xs);
 }
 
 .l0-page-actions > * {
-  border: 1px solid var(--sl-color-gray-5);
-  border-radius: 4px;
-  padding: 0.25rem 0.6rem;
-  background: transparent;
-  color: var(--sl-color-gray-2);
+  border: 0;
+  padding: 0.6rem 0;
+  background: none;
+  color: var(--sl-color-gray-3);
   font: inherit;
   text-decoration: none;
   cursor: pointer;
 }
 
 .l0-page-actions > *:hover {
-  border-color: var(--sl-color-accent);
   color: var(--sl-color-white);
 }
