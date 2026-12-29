@@ -252,6 +252,13 @@ with sync.Client(config["nodes"], config["token"]) as client:
     print(client.streams("acme/sessions/"))
 ```
 
+```text
+['acme/sessions/1', 'acme/sessions/42', 'acme/sessions/7f3a', 'acme/sessions/9c1e']
+['acme/sessions/42', 'acme/sessions/7f3a', 'acme/sessions/9c1e']
+```
+
+Session 42 is the quickstart's.
+
 A delete takes a whole stream; you can't delete single events. See
 [Retention and stream classes](/operate/retention).
 
@@ -265,7 +272,18 @@ The setup writes `acme` sessions to a Delta Lake table of Parquet files, one row
 import duckdb
 
 duckdb.sql("INSTALL delta; LOAD delta")
-duckdb.sql("SELECT stream, seq, payload::VARCHAR AS payload FROM delta_scan('cluster/lake')").show()
+duckdb.sql("SELECT stream, count(*) AS events FROM delta_scan('cluster/lake') GROUP BY stream ORDER BY stream").show()
+```
+
+```text
+┌────────────────────┬────────┐
+│       stream       │ events │
+│      varchar       │ int64  │
+├────────────────────┼────────┤
+│ acme/sessions/42   │     20 │
+│ acme/sessions/7f3a │      2 │
+│ acme/sessions/9c1e │      2 │
+└────────────────────┴────────┘
 ```
 
 Read it as a Delta table: a plain Parquet glob also picks up files a delete has removed from the
