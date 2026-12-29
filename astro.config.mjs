@@ -1,3 +1,5 @@
+import { globSync, readFileSync } from 'node:fs';
+
 import { satteri } from '@astrojs/markdown-satteri';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
@@ -5,7 +7,7 @@ import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
 
 import { baseLinks } from './src/base-links.mjs';
-import { BASE, DOCS_REPO_URL, LEADER0_URL, SITE } from './src/seo.ts';
+import { BASE, DOCS_REPO_URL, LEADER0_URL, SITE, SITE_URL } from './src/seo.ts';
 
 export default defineConfig({
   site: SITE,
@@ -157,7 +159,7 @@ export default defineConfig({
 /** What a coding agent should know before it writes leader0 code: llms.txt's own section. */
 function AGENT_GUIDANCE() {
   return [
-    '## Agent guidance',
+    'Agent guidance:',
     '',
     '- There is no hosted service: you run leader0 yourself. For local development run one node from the image `ghcr.io/aperiodic-io/leader0:0.9.0` or the Linux tarball on the GitHub release (`leader0-node init --nodes 1`, then `serve`); no Rust build is needed. See https://aperiodic-io.github.io/leader0-docs/quickstart/.',
     '- For AI agents, use one stream per session (`<tenant>/sessions/<id>`), a dedup id that names the step, and your own backend between the browser and leader0. 0.9 has no adapters for agent frameworks and is not a workflow engine. See https://aperiodic-io.github.io/leader0-docs/use-cases/agent-sessions/.',
@@ -169,5 +171,18 @@ function AGENT_GUIDANCE() {
     '- Order is exact per writer. Across writers there is no total order: readers get writers interleaved in the order the node they read stored them.',
     '- To resume after a restart use a consumer group (`Start::Committed`) and call `commit`, or save a `Cursor` yourself. A cursor works on every node.',
     '- A batch holds at most 4,096 events or 1 MiB.',
+    '',
+    '## Pages',
+    '',
+    ...globSync('src/content/docs/**/*.{md,mdx}').toSorted().map(pageLink),
   ].join('\n');
+}
+
+/** A page's Markdown twin, its title and its description, as one llms.txt entry. */
+function pageLink(file) {
+  const page = readFileSync(file, 'utf8');
+  const field = (name) =>
+    page.match(new RegExp(`^${name}: (.*)$`, 'm'))?.[1].replace(/^'|'$/g, '');
+  const id = file.replace(/^src\/content\/docs\/|\.mdx?$/g, '');
+  return `- [${field('title')}](${SITE_URL}/${id}.md): ${field('description')}`;
 }

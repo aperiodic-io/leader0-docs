@@ -1,4 +1,5 @@
 ---
+import { pageMarkdown } from '~/lib/markdown';
 import { BASE, canonicalUrl, docsPath } from '~/seo';
 
 /**
@@ -7,7 +8,7 @@ import { BASE, canonicalUrl, docsPath } from '~/seo';
  */
 const route = Astro.locals.starlightRoute;
 const id = route.entry.id;
-const markdown = `# ${route.entry.data.title}\n\n${route.entry.body ?? ''}`;
+const markdown = pageMarkdown(route.entry.data.title, route.entry.body);
 const mdPath = `/${id || 'index'}.md`;
 const pageUrl = canonicalUrl(docsPath(id));
 const prompt = `Read ${pageUrl} (Markdown at ${canonicalUrl(mdPath)}) and help me with leader0.`;

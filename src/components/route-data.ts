@@ -30,6 +30,14 @@ export const onRequest = defineRouteMiddleware(({ locals }) => {
       { name: 'twitter:image:alt', content: alt },
     ].map((attrs) => ({ tag: 'meta' as const, attrs })),
     {
+      tag: 'link',
+      attrs: {
+        rel: 'alternate',
+        type: 'text/markdown',
+        href: canonicalUrl(`/${id || 'index'}.md`),
+      },
+    },
+    {
       tag: 'script',
       attrs: { type: 'application/ld+json' },
       content: jsonLdScript(
